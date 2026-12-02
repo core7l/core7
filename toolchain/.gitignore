@@ -1,0 +1,17 @@
+/bin
+*.tar
+*.tar.gz
+*.tgz
+*.tar.bz2
+*.tar.xz
+*.zip
+/build/
+FETCH_HEAD
+/include/
+/lib/
+/libexec/
+/share/
+/test.cpp
+/test_output
+/env.sh
+/.backup-*/

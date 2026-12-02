@@ -1,0 +1,26 @@
+#!/bin/sh
+# core7-ranlib - archive indexer for the core7 x86_64-linux-musl toolchain.
+# Override with CORE7_RANLIB (default: <prefix>/bin/llvm-ranlib).
+set -eu
+
+self=$0
+while [ -L "$self" ]; do
+	link=$(readlink -- "$self")
+	case $link in
+	/*) self=$link ;;
+	*) self=$(dirname -- "$self")/$link ;;
+	esac
+done
+dir=$(cd -- "$(dirname -- "$self")" && pwd)
+prefix=$(cd -- "$dir/.." && pwd)
+
+tool=${CORE7_RANLIB:-}
+if [ -z "$tool" ]; then
+	if [ -x "$prefix/bin/llvm-ranlib" ]; then
+		tool=$prefix/bin/llvm-ranlib
+	else
+		tool=llvm-ranlib
+	fi
+fi
+
+exec "$tool" "$@"

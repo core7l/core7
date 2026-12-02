@@ -1,0 +1,42 @@
+#!/bin/sh
+# core7-c++ - C++ compiler wrapper for x86_64-linux-musl (clang++ + libc++ + lld).
+set -eu
+
+self=$0
+while [ -L "$self" ]; do
+	link=$(readlink -- "$self")
+	case $link in
+	/*) self=$link ;;
+	*) self=$(dirname -- "$self")/$link ;;
+	esac
+done
+dir=$(cd -- "$(dirname -- "$self")" && pwd)
+prefix=$(cd -- "$dir/.." && pwd)
+
+clangxx=${CORE7_CLANGXX:-}
+if [ -z "$clangxx" ]; then
+	if [ -x "$prefix/bin/clang++" ]; then
+		clangxx=$prefix/bin/clang++
+	else
+		clangxx=$(command -v clang++ 2>/dev/null || true)
+	fi
+fi
+sysroot=${CORE7_SYSROOT:-$prefix/x86_64-linux-musl}
+
+[ -n "$clangxx" ] && [ -x "$clangxx" ] || {
+	printf 'core7-c++: clang++ not found (set CORE7_CLANGXX or install clang++)\n' >&2
+	exit 1
+}
+[ -d "$sysroot" ] || {
+	printf 'core7-c++: no sysroot at %s (set CORE7_SYSROOT)\n' "$sysroot" >&2
+	exit 1
+}
+
+exec "$clangxx" \
+	--target=x86_64-linux-musl \
+	--sysroot="$sysroot" \
+	-fuse-ld=lld \
+	-stdlib=libc++ \
+	-rtlib=compiler-rt \
+	-unwindlib=none \
+	"$@"

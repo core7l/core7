@@ -1,0 +1,41 @@
+#!/bin/sh
+# core7-cc - C compiler wrapper for x86_64-linux-musl (clang + lld + compiler-rt).
+set -eu
+
+self=$0
+while [ -L "$self" ]; do
+	link=$(readlink -- "$self")
+	case $link in
+	/*) self=$link ;;
+	*) self=$(dirname -- "$self")/$link ;;
+	esac
+done
+dir=$(cd -- "$(dirname -- "$self")" && pwd)
+prefix=$(cd -- "$dir/.." && pwd)
+
+clang=${CORE7_CLANG:-}
+if [ -z "$clang" ]; then
+	if [ -x "$prefix/bin/clang" ]; then
+		clang=$prefix/bin/clang
+	else
+		clang=$(command -v clang 2>/dev/null || true)
+	fi
+fi
+sysroot=${CORE7_SYSROOT:-$prefix/x86_64-linux-musl}
+
+[ -n "$clang" ] && [ -x "$clang" ] || {
+	printf 'core7-cc: clang not found (set CORE7_CLANG or install clang)\n' >&2
+	exit 1
+}
+[ -d "$sysroot" ] || {
+	printf 'core7-cc: no sysroot at %s (set CORE7_SYSROOT)\n' "$sysroot" >&2
+	exit 1
+}
+
+exec "$clang" \
+	--target=x86_64-linux-musl \
+	--sysroot="$sysroot" \
+	-fuse-ld=lld \
+	-rtlib=compiler-rt \
+	-unwindlib=none \
+	"$@"

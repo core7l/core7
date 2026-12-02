@@ -1,0 +1,26 @@
+#!/bin/sh
+# core7-ar - static-archive tool for the core7 x86_64-linux-musl toolchain.
+# Override with CORE7_AR (default: <prefix>/bin/llvm-ar).
+set -eu
+
+self=$0
+while [ -L "$self" ]; do
+	link=$(readlink -- "$self")
+	case $link in
+	/*) self=$link ;;
+	*) self=$(dirname -- "$self")/$link ;;
+	esac
+done
+dir=$(cd -- "$(dirname -- "$self")" && pwd)
+prefix=$(cd -- "$dir/.." && pwd)
+
+tool=${CORE7_AR:-}
+if [ -z "$tool" ]; then
+	if [ -x "$prefix/bin/llvm-ar" ]; then
+		tool=$prefix/bin/llvm-ar
+	else
+		tool=llvm-ar
+	fi
+fi
+
+exec "$tool" "$@"

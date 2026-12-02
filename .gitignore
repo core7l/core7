@@ -1,0 +1,7 @@
+/build/*
+!/build/.gitkeep
+*.o
+*.a
+*.img
+*.img.gz
+*.iso
