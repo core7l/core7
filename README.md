@@ -6,6 +6,7 @@ Built with Clang/LLD. No glibc or GNU target binaries.
 
 Directories:
 
+  assets/     logos and mascot SVGs
   boot/       kernel image (vmlinuz)
   toolchain/  core7-cc wrappers and musl sysroot
   compat/     BSD -> musl compatibility layer

@@ -1,5 +1,6 @@
 /build/*
 !/build/.gitkeep
+/rootfs/init
 /src/**/*.o
 /src/**/*.a
 /compat/**/*.o
