@@ -2,6 +2,10 @@
 !/build/.gitkeep
 /rootfs/init
 /ROADMAP.txt
+/CORE7_MASTER_PLAN.md
+/CORE7_MASTER_PLAN.txt
+/dist/
+/vendor/
 /src/**/*.o
 /src/**/*.a
 /compat/**/*.o

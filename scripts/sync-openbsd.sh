@@ -1,0 +1,91 @@
+#!/bin/sh
+# sync-openbsd.sh -- populate vendor/openbsd/<version> with upstream files.
+#
+# Usage:
+#   scripts/sync-openbsd.sh [--check] [file ...]
+#
+# With no file arguments the files needed by the current ports are fetched.
+# --check only verifies that they are already present.
+#
+# The preferred source is the official src.tar.gz, verified against a
+# SHA256 file in dist/ when one is available.  Release tarballs for old
+# versions are eventually removed from the mirrors; in that case the
+# script falls back to the unversioned openbsd/src GitHub mirror and says
+# so.  vendor/ and dist/ are intentionally not tracked by git.
+
+set -eu
+
+CORE7_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+VER=${OPENBSD_VER:-7.6}
+MIRROR=${OPENBSD_MIRROR:-https://cdn.openbsd.org/pub/OpenBSD}
+DIST="$CORE7_ROOT/dist"
+VENDOR="$CORE7_ROOT/vendor/openbsd/$VER"
+TARBALL="$DIST/src-$VER.tar.gz"
+RAW_MIRROR=${OPENBSD_RAW_MIRROR:-https://raw.githubusercontent.com/openbsd/src/master}
+
+# Files required by the ports in this tree.
+default_files="bin/cat/cat.c"
+
+check=0
+if [ "${1:-}" = "--check" ]; then
+	check=1
+	shift
+fi
+if [ $# -eq 0 ]; then
+	# shellcheck disable=SC2086
+	set -- $default_files
+fi
+
+if [ "$check" -eq 1 ]; then
+	missing=0
+	for f in "$@"; do
+		if [ ! -f "$VENDOR/$f" ]; then
+			echo "missing: vendor/openbsd/$VER/$f" >&2
+			missing=1
+		fi
+	done
+	exit "$missing"
+fi
+
+mkdir -p "$DIST" "$VENDOR"
+
+fetch_tarball()
+{
+	if [ -f "$TARBALL" ]; then
+		return 0
+	fi
+	echo "sync: fetching $MIRROR/$VER/src.tar.gz" >&2
+	if ! curl -fL --retry 2 -o "$TARBALL.part" \
+	    "$MIRROR/$VER/src.tar.gz"; then
+		rm -f "$TARBALL.part"
+		return 1
+	fi
+	mv "$TARBALL.part" "$TARBALL"
+}
+
+if fetch_tarball; then
+	if [ -f "$DIST/SHA256" ]; then
+		if ! grep " src-$VER.tar.gz\$" "$DIST/SHA256" |
+		    (cd "$DIST" && sha256sum -c -); then
+			echo "sync: checksum mismatch for src-$VER.tar.gz" >&2
+			exit 1
+		fi
+	fi
+	tar -xzf "$TARBALL" -C "$VENDOR" "$@"
+else
+	echo "sync: $VER tarball unavailable; using $RAW_MIRROR" >&2
+	echo "sync: the mirror tracks -current, not the $VER tag" >&2
+	for f in "$@"; do
+		mkdir -p "$VENDOR/$(dirname "$f")"
+		curl -fL --retry 2 -o "$VENDOR/$f" "$RAW_MIRROR/$f"
+	done
+fi
+
+for f in "$@"; do
+	if [ ! -f "$VENDOR/$f" ]; then
+		echo "sync: failed to populate $f" >&2
+		exit 1
+	fi
+done
+
+echo "sync: vendor/openbsd/$VER populated ($*)"
