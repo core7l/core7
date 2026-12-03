@@ -17,6 +17,7 @@
 #include <sys/time.h>
 #include <stdint.h>
 #include <stddef.h>
+#include <signal.h>
 #include <stdio.h>
 
 /*
@@ -175,6 +176,17 @@ int	gid_from_group(const char *, gid_t *);
 
 /* util.h */
 char	*getbsize(int *, long *);
+#ifndef FMT_SCALED_STRSIZE
+#define FMT_SCALED_STRSIZE 8
+#endif
+int	fmt_scaled(long long, char *);
+
+/* err(3) extensions used by OpenBSD utilities. */
+void	warnc(int, const char *, ...);
+__dead void errc(int, int, const char *, ...);
+
+/* OpenBSD's signal-name table, used by kill(1). */
+extern const char *sys_signame[];
 
 __END_DECLS
 
