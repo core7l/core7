@@ -33,9 +33,17 @@ CFLAGS ?= -O2 -Wall -Wextra -fno-strict-aliasing
 LDFLAGS ?= -static
 LDLIBS += $(LIB)
 
-.PHONY: all check install clean
+.PHONY: all check install clean source
 
 all: $(PROG)
+
+source:
+	@for s in $(SRCS); do \
+		test -f $(MASTERDIR)/$$s || { \
+			echo "$(PORTNAME): missing vendor source $$s" >&2; \
+			exit 1; \
+		}; \
+	done
 
 $(LIB):
 	$(MAKE) -C $(CORE7_ROOT)/compat

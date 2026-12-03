@@ -10,12 +10,18 @@ Directories:
   boot/       kernel image (vmlinuz)
   toolchain/  core7-cc wrappers and musl sysroot
   compat/     BSD -> musl compatibility layer
-  src/        init, sbin, userland ports, pkg
+  src/        init, sbin, pkg
+  ports/      upstream OpenBSD programs built against compat/
+  vendor/     fetched upstream source (not tracked)
+  dist/       downloaded upstream archives (not tracked)
   rootfs/     target filesystem tree
-  scripts/    initramfs and qemu helpers
+  scripts/    initramfs, qemu and upstream sync helpers
 
 Usage:
 
   make check
+  scripts/sync-openbsd.sh        # fetch upstream sources for ports/
+  make ports                    # build every synced port
+  make -C ports/cat check
   . ./env.sh
   make run
