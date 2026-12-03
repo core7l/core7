@@ -52,6 +52,9 @@ typedef uint64_t	u_int64_t;
 #ifndef DEFFILEMODE
 #define DEFFILEMODE	0666
 #endif
+#ifndef ACCESSPERMS
+#define ACCESSPERMS	(S_IRWXU | S_IRWXG | S_IRWXO)
+#endif
 #ifndef S_ISTXT
 #define S_ISTXT	01000
 #endif
@@ -157,6 +160,9 @@ char	*fparseln(FILE *, size_t *, size_t *, const char *, int);
 #endif
 #ifndef _GR_BUF_LEN
 #define _GR_BUF_LEN	1024
+#endif
+#ifndef _PATH_DEVDB
+#define _PATH_DEVDB	"/etc/termcap"
 #endif
 
 /* unistd.h */
