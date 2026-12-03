@@ -8,7 +8,7 @@ PORTS := $(notdir $(patsubst %/Makefile,%,$(wildcard $(OS_ROOT)/ports/*/Makefile
 
 .PHONY: all check compat ports cpm packages release install-cpm \
 	install-packages init shell installer rootfs-image initramfs esp-image \
-	install-media disk-image iso kernel-profile run clean
+	install-media disk-image iso kernel-profile runtimes libffi pcre2 zlib glib wayland run clean
 
 all: compat initramfs
 
@@ -60,6 +60,24 @@ check: compat
 
 kernel-profile:
 	$(OS_ROOT)/scripts/check-kernel-profile.sh $(OS_ROOT)/boot/vmlinuz
+
+runtimes:
+	$(OS_ROOT)/toolchain/build-runtimes.sh
+
+libffi:
+	$(OS_ROOT)/scripts/build-libffi.sh
+
+pcre2:
+	$(OS_ROOT)/scripts/build-pcre2.sh
+
+zlib:
+	$(OS_ROOT)/scripts/build-zlib.sh
+
+glib: libffi pcre2 zlib
+	$(OS_ROOT)/scripts/build-glib.sh
+
+wayland: libffi
+	$(OS_ROOT)/scripts/build-wayland.sh
 
 init: $(OS_ROOT)/rootfs/init
 
