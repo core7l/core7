@@ -35,6 +35,11 @@ usr.bin/uniq/uniq.c usr.bin/cut/cut.c
 usr.bin/basename/basename.c usr.bin/comm/comm.c
 usr.bin/fold/fold.c usr.bin/nl/nl.c usr.bin/paste/paste.c
 usr.bin/expand/expand.c usr.bin/unexpand/unexpand.c
+usr.bin/cmp/cmp.c usr.bin/cmp/extern.h usr.bin/cmp/misc.c
+usr.bin/cmp/regular.c usr.bin/cmp/special.c
+usr.bin/tr/tr.c usr.bin/tr/extern.h usr.bin/tr/str.c
+usr.bin/xargs/xargs.c usr.bin/xargs/pathnames.h
+usr.bin/xargs/strnsubst.c
 usr.bin/true/true.c usr.bin/false/false.c"
 
 check=0

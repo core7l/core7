@@ -25,6 +25,7 @@ whose sources have been synced.
 | `cat` | `bin/cat` | none | `pledge`, `getprogname` |
 | `basename` | `usr.bin/basename` | none | `pledge` |
 | `comm` | `usr.bin/comm` | none | `pledge` |
+| `cmp` | `usr.bin/cmp` | none | multi-source |
 | `cut` | `usr.bin/cut` | none | `pledge`, `strtonum` |
 | `dirname` | `usr.bin/dirname` | none | `pledge` |
 | `echo` | `bin/echo` | none | `pledge` |
@@ -47,7 +48,9 @@ whose sources have been synced.
 | `sleep` | `bin/sleep` | none | standalone |
 | `sync` | `bin/sync` | none | standalone |
 | `tee` | `usr.bin/tee` | none | `pledge` |
+| `tr` | `usr.bin/tr` | none | multi-source |
 | `uniq` | `usr.bin/uniq` | none | `pledge`, `strtonum` |
 | `unexpand` | `usr.bin/unexpand` | none | `pledge` |
 | `wc` | `usr.bin/wc` | none | `pledge`, `getbsize` |
 | `yes` | `usr.bin/yes` | none | `pledge` |
+| `xargs` | `usr.bin/xargs` | none | multi-source |
