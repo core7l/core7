@@ -27,11 +27,14 @@ whose sources have been synced.
 | `comm` | `usr.bin/comm` | none | `pledge` |
 | `cmp` | `usr.bin/cmp` | none | multi-source |
 | `cut` | `usr.bin/cut` | none | `pledge`, `strtonum` |
+| `cal` | `usr.bin/cal` | none | standalone |
+| `column` | `usr.bin/column` | none | standalone |
 | `dirname` | `usr.bin/dirname` | none | `pledge` |
 | `echo` | `bin/echo` | none | `pledge` |
 | `env` | `usr.bin/env` | none | `pledge` |
 | `expand` | `usr.bin/expand` | none | `pledge` |
 | `fold` | `usr.bin/fold` | none | `pledge` |
+| `fmt` | `usr.bin/fmt` | none | standalone |
 | `true` | `usr.bin/true` | none | standalone |
 | `false` | `usr.bin/false` | none | standalone |
 | `head` | `usr.bin/head` | none | `pledge`, `strtonum` |
@@ -48,9 +51,17 @@ whose sources have been synced.
 | `sleep` | `bin/sleep` | none | standalone |
 | `sync` | `bin/sync` | none | standalone |
 | `tee` | `usr.bin/tee` | none | `pledge` |
+| `tty` | `usr.bin/tty` | none | `unveil` stub |
+| `touch` | `usr.bin/touch` | none | `pledge` |
 | `tr` | `usr.bin/tr` | none | multi-source |
 | `uniq` | `usr.bin/uniq` | none | `pledge`, `strtonum` |
 | `unexpand` | `usr.bin/unexpand` | none | `pledge` |
 | `wc` | `usr.bin/wc` | none | `pledge`, `getbsize` |
+| `what` | `usr.bin/what` | none | standalone |
 | `yes` | `usr.bin/yes` | none | `pledge` |
 | `xargs` | `usr.bin/xargs` | none | multi-source |
+| `printenv` | `usr.bin/printenv` | none | standalone |
+| `renice` | `usr.bin/renice` | none | standalone |
+| `rev` | `usr.bin/rev` | none | standalone |
+| `locale` | `usr.bin/locale` | none | standalone |
+| `mesg` | `usr.bin/mesg` | none | `unveil` stub |

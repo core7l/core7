@@ -40,6 +40,11 @@ usr.bin/cmp/regular.c usr.bin/cmp/special.c
 usr.bin/tr/tr.c usr.bin/tr/extern.h usr.bin/tr/str.c
 usr.bin/xargs/xargs.c usr.bin/xargs/pathnames.h
 usr.bin/xargs/strnsubst.c
+usr.bin/touch/touch.c usr.bin/printenv/printenv.c
+usr.bin/renice/renice.c usr.bin/what/what.c usr.bin/locale/locale.c
+usr.bin/rev/rev.c usr.bin/cal/cal.c usr.bin/column/column.c
+usr.bin/fmt/fmt.c
+usr.bin/tty/tty.c usr.bin/mesg/mesg.c
 usr.bin/true/true.c usr.bin/false/false.c"
 
 check=0
