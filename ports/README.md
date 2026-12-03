@@ -23,10 +23,14 @@ whose sources have been synced.
 | Port | Upstream | Patches | Notes |
 | --- | --- | --- | --- |
 | `cat` | `bin/cat` | none | `pledge`, `getprogname` |
+| `basename` | `usr.bin/basename` | none | `pledge` |
+| `comm` | `usr.bin/comm` | none | `pledge` |
 | `cut` | `usr.bin/cut` | none | `pledge`, `strtonum` |
 | `dirname` | `usr.bin/dirname` | none | `pledge` |
 | `echo` | `bin/echo` | none | `pledge` |
 | `env` | `usr.bin/env` | none | `pledge` |
+| `expand` | `usr.bin/expand` | none | `pledge` |
+| `fold` | `usr.bin/fold` | none | `pledge` |
 | `true` | `usr.bin/true` | none | standalone |
 | `false` | `usr.bin/false` | none | standalone |
 | `head` | `usr.bin/head` | none | `pledge`, `strtonum` |
@@ -34,6 +38,8 @@ whose sources have been synced.
 | `kill` | `bin/kill` | none | `pledge`, `strtonum` |
 | `ln` | `bin/ln` | none | `pledge` |
 | `mkdir` | `bin/mkdir` | none | `pledge`, `setmode` |
+| `nl` | `usr.bin/nl` | none | `pledge` |
+| `paste` | `usr.bin/paste` | none | `pledge` |
 | `pwd` | `bin/pwd` | none | `pledge` |
 | `printf` | `usr.bin/printf` | none | `pledge` |
 | `rmdir` | `bin/rmdir` | none | `pledge` |
@@ -42,5 +48,6 @@ whose sources have been synced.
 | `sync` | `bin/sync` | none | standalone |
 | `tee` | `usr.bin/tee` | none | `pledge` |
 | `uniq` | `usr.bin/uniq` | none | `pledge`, `strtonum` |
+| `unexpand` | `usr.bin/unexpand` | none | `pledge` |
 | `wc` | `usr.bin/wc` | none | `pledge`, `getbsize` |
 | `yes` | `usr.bin/yes` | none | `pledge` |

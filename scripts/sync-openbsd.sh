@@ -32,6 +32,9 @@ usr.bin/dirname/dirname.c usr.bin/head/head.c
 usr.bin/env/env.c usr.bin/printf/printf.c usr.bin/seq/seq.c
 usr.bin/tee/tee.c usr.bin/yes/yes.c usr.bin/wc/wc.c
 usr.bin/uniq/uniq.c usr.bin/cut/cut.c
+usr.bin/basename/basename.c usr.bin/comm/comm.c
+usr.bin/fold/fold.c usr.bin/nl/nl.c usr.bin/paste/paste.c
+usr.bin/expand/expand.c usr.bin/unexpand/unexpand.c
 usr.bin/true/true.c usr.bin/false/false.c"
 
 check=0
