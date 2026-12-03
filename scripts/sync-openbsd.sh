@@ -26,7 +26,12 @@ RAW_MIRROR=${OPENBSD_RAW_MIRROR:-https://raw.githubusercontent.com/openbsd/src/m
 # Files required by the ports in this tree.
 default_files="bin/cat/cat.c bin/echo/echo.c bin/pwd/pwd.c
 bin/rmdir/rmdir.c bin/sync/sync.c
-bin/sleep/sleep.c
+bin/sleep/sleep.c bin/hostname/hostname.c bin/kill/kill.c
+bin/ln/ln.c bin/mkdir/mkdir.c
+usr.bin/dirname/dirname.c usr.bin/head/head.c usr.bin/tail/tail.c
+usr.bin/env/env.c usr.bin/printf/printf.c usr.bin/seq/seq.c
+usr.bin/tee/tee.c usr.bin/yes/yes.c usr.bin/wc/wc.c
+usr.bin/uniq/uniq.c usr.bin/cut/cut.c
 usr.bin/true/true.c usr.bin/false/false.c"
 
 check=0
