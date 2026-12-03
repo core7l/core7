@@ -23,3 +23,6 @@ whose sources have been synced.
 | Port | Upstream | Patches | Notes |
 | --- | --- | --- | --- |
 | `cat` | `bin/cat` | none | `pledge`, `getprogname` |
+| `echo` | `bin/echo` | none | `pledge` |
+| `true` | `usr.bin/true` | none | standalone |
+| `false` | `usr.bin/false` | none | standalone |

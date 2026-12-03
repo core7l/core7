@@ -24,7 +24,8 @@ TARBALL="$DIST/src-$VER.tar.gz"
 RAW_MIRROR=${OPENBSD_RAW_MIRROR:-https://raw.githubusercontent.com/openbsd/src/master}
 
 # Files required by the ports in this tree.
-default_files="bin/cat/cat.c"
+default_files="bin/cat/cat.c bin/echo/echo.c
+usr.bin/true/true.c usr.bin/false/false.c"
 
 check=0
 if [ "${1:-}" = "--check" ]; then
