@@ -1,0 +1,4 @@
+[submodule "src/pkg"]
+	path = src/pkg
+	url = https://github.com/core7l/core7-cpm.git
+	branch = main

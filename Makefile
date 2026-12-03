@@ -20,13 +20,17 @@ ports:
 	done
 
 cpm: compat
-	$(MAKE) -C $(OS_ROOT)/src/pkg all
+	$(MAKE) -C $(OS_ROOT)/src/pkg host HOST_BUILD=$(OS_ROOT)/build/host
+	$(MAKE) -C $(OS_ROOT)/src/pkg target \
+		TARGET_BUILD=$(OS_ROOT)/build/obj/cpm CORE7_CC=$(CC)
 
 packages: cpm ports
 	$(OS_ROOT)/scripts/build-cpm-repo.sh
 
 install-cpm: cpm
-	$(MAKE) -C $(OS_ROOT)/src/pkg install DESTDIR=$(OS_ROOT)/rootfs
+	$(MAKE) -C $(OS_ROOT)/src/pkg install \
+		TARGET_BUILD=$(OS_ROOT)/build/obj/cpm CORE7_CC=$(CC) \
+		DESTDIR=$(OS_ROOT)/rootfs
 
 install-packages: packages install-cpm
 	@for p in $(OS_ROOT)/dist/cpm/repo/*.cpm; do \

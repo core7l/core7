@@ -10,7 +10,7 @@ Directories:
   boot/       kernel image (vmlinuz)
   toolchain/  core7-cc wrappers and musl sysroot
   compat/     BSD -> musl compatibility layer
-  src/        init, sbin, pkg
+  src/        init, sbin, and the core7-cpm package-manager submodule
   ports/      upstream OpenBSD programs built against compat/
   vendor/     fetched upstream source (not tracked)
   dist/       downloaded upstream archives (not tracked)
@@ -36,3 +36,6 @@ Package manager:
   /var/cache/cpm/packages as disposable archive cache. The build repository
   is dist/cpm/repo and is ignored because it is generated output. See
   src/pkg/README.md for the format and storage rationale.
+
+The package manager is developed independently at:
+  https://github.com/core7l/core7-cpm
