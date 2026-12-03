@@ -1,6 +1,7 @@
 /build/*
 !/build/.gitkeep
 /rootfs/init
+/ROADMAP.txt
 /src/**/*.o
 /src/**/*.a
 /compat/**/*.o
