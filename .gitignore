@@ -13,6 +13,7 @@
 !/rootfs/sbin/.gitkeep
 !/rootfs/sbin/core7-installer
 /rootfs/etc/openbsd-installer.profile
+/rootfs/packages/*
 /rootfs/usr/bin/*
 !/rootfs/usr/bin/.gitkeep
 /rootfs/var/db/cpm/installed/*

@@ -64,6 +64,8 @@ shell: compat
 	$(MAKE) -C $(OS_ROOT)/ports/ksh install DESTDIR=$(OS_ROOT)/rootfs
 
 installer: shell
+	$(MAKE) -C $(OS_ROOT)/ports/core7part install \
+		DESTDIR=$(OS_ROOT)/rootfs
 	$(MAKE) -C $(OS_ROOT)/ports/openbsd-installer install \
 		DESTDIR=$(OS_ROOT)/rootfs
 
