@@ -6,8 +6,8 @@ CFLAGS ?= -O2 -Wall -Wextra
 INITRAMFS := $(OS_ROOT)/build/initramfs.img.gz
 PORTS := $(notdir $(patsubst %/Makefile,%,$(wildcard $(OS_ROOT)/ports/*/Makefile)))
 
-.PHONY: all check compat ports cpm packages install-cpm install-packages \
-	init initramfs run clean
+.PHONY: all check compat ports cpm packages release install-cpm \
+	install-packages init initramfs run clean
 
 all: compat initramfs
 
@@ -26,6 +26,9 @@ cpm: compat
 
 packages: cpm ports
 	$(OS_ROOT)/scripts/build-cpm-repo.sh
+
+release:
+	$(OS_ROOT)/scripts/publish-cpm-release.sh
 
 install-cpm: cpm
 	$(MAKE) -C $(OS_ROOT)/src/pkg install \

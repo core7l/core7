@@ -25,7 +25,8 @@ Usage:
   make -C ports/cat check
   make cpm                      # build host and static target cpm
   make -C src/pkg check
-  make packages                 # package every port under dist/cpm/repo
+  make packages                 # build packages in a temporary/local repo
+  make release CPM_VERSION=7.6-1  # publish packages as a GitHub Release
   make install-packages         # install the port packages into rootfs
   . ./env.sh
   make run
@@ -33,9 +34,9 @@ Usage:
 Package manager:
 
   cpm stores installed manifests in /var/db/cpm/installed and treats
-  /var/cache/cpm/packages as disposable archive cache. The build repository
-  is dist/cpm/repo and is ignored because it is generated output. See
-  src/pkg/README.md for the format and storage rationale.
+  /var/cache/cpm/packages as disposable archive cache. `make release` builds
+  packages in /tmp, creates SHA256SUMS and uploads INDEX plus all .cpm files
+  to the core7-packages GitHub Release. See src/pkg/README.md for the format.
 
 The package manager is developed independently at:
   https://github.com/core7l/core7-cpm
