@@ -11,7 +11,7 @@ Use the relocatable wrappers in `scripts/` instead of bare `clang`:
 
     core7-cc      clang --target=x86_64-linux-musl --sysroot=... -fuse-ld=lld \
                         -rtlib=compiler-rt -unwindlib=none
-    core7-c++     clang++ with -stdlib=libc++
+    core7-c++     clang++ with -stdlib=libc++ and target libc++ headers/libs
     core7-ar      llvm-ar
     core7-ranlib  llvm-ranlib
     core7-nm      llvm-nm

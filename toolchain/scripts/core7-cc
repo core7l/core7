@@ -32,6 +32,20 @@ sysroot=${CORE7_SYSROOT:-$prefix/x86_64-linux-musl}
 	exit 1
 }
 
+compile_only=false
+for arg do
+	case $arg in
+	-c|-S|-E|-fsyntax-only) compile_only=true ;;
+	esac
+done
+
+if $compile_only; then
+	exec "$clang" \
+		--target=x86_64-linux-musl \
+		--sysroot="$sysroot" \
+		"$@"
+fi
+
 exec "$clang" \
 	--target=x86_64-linux-musl \
 	--sysroot="$sysroot" \

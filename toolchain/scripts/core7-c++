@@ -32,11 +32,36 @@ sysroot=${CORE7_SYSROOT:-$prefix/x86_64-linux-musl}
 	exit 1
 }
 
+cxx_include="$sysroot/include/c++/v1"
+[ -d "$cxx_include" ] || {
+	printf 'core7-c++: libc++ headers not found at %s\n' "$cxx_include" >&2
+	exit 1
+}
+
+compile_only=false
+for arg do
+	case $arg in
+	-c|-S|-E|-fsyntax-only) compile_only=true ;;
+	esac
+done
+
+if $compile_only; then
+	exec "$clangxx" \
+		--target=x86_64-linux-musl \
+		--sysroot="$sysroot" \
+		-isystem "$cxx_include" \
+		-stdlib=libc++ \
+		"$@"
+fi
+
 exec "$clangxx" \
 	--target=x86_64-linux-musl \
 	--sysroot="$sysroot" \
+	-isystem "$cxx_include" \
+	-L"$sysroot/lib" \
 	-fuse-ld=lld \
 	-stdlib=libc++ \
 	-rtlib=compiler-rt \
-	-unwindlib=none \
-	"$@"
+	-unwindlib=libunwind \
+	"$@" \
+	-lc++abi -lunwind
