@@ -8,43 +8,53 @@ TARGET=${CORE7_INSTALL_TARGET:-/mnt}
 printf '\nCore7 installer\n'
 printf 'Package source: %s\n' "$SOURCE"
 printf 'Target root:   %s\n\n' "$TARGET"
-printf '(I)nstall packages  (S)hell  (R)eboot  (P)oweroff\n'
+printf 'Welcome to the Core7 installation program.\n'
+printf '(I)nstall, (U)pgrade, (A)utoinstall or (S)hell? '
+
+install_packages()
+{
+	found=0
+	if [ ! -d "$TARGET" ]; then
+		/bin/mkdir -p "$TARGET"
+	fi
+	for package in "$SOURCE"/*.cpm; do
+		[ -f "$package" ] || continue
+		found=1
+		printf 'Installing %s\n' "$package"
+		/usr/bin/cpm --root "$TARGET" install "$package" || return 1
+	done
+	if [ "$found" -eq 0 ]; then
+		printf 'No .cpm packages found in %s\n' "$SOURCE"
+	else
+		printf 'Installation complete in %s\n' "$TARGET"
+	fi
+}
+
+if [ "${CORE7_NATIVE_INSTALLER:-0}" = 1 ]; then
+	exec /bin/ksh /sbin/install
+fi
 
 while :; do
-	printf 'installer> '
 	if ! read -r answer; then
 		exit 0
 	fi
 
 	case "$answer" in
 	[Ii]*)
-		found=0
-		if [ ! -d "$TARGET" ]; then
-			/bin/mkdir -p "$TARGET"
-		fi
-		for package in "$SOURCE"/*.cpm; do
-			[ -f "$package" ] || continue
-			found=1
-			printf 'Installing %s\n' "$package"
-			/usr/bin/cpm --root "$TARGET" install "$package" || exit 1
-		done
-		if [ "$found" -eq 0 ]; then
-			printf 'No .cpm packages found in %s\n' "$SOURCE"
-		else
-			printf 'Installation complete in %s\n' "$TARGET"
-		fi
+		install_packages || exit 1
+		;;
+	[Uu]*)
+		install_packages || exit 1
+		;;
+	[Aa]*)
+		install_packages || exit 1
 		;;
 	[Ss]*)
 		exit 0
 		;;
-	[Rr]*)
-		exit 10
-		;;
-	[Pp]*)
-		exit 11
-		;;
 	*)
-		printf 'Choose I, S, R, or P\n'
+		printf 'Choose I, U, A, or S\n'
 		;;
 	esac
+	printf '(I)nstall, (U)pgrade, (A)utoinstall or (S)hell? '
 done

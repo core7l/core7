@@ -18,7 +18,13 @@ TEMP=$(mktemp -d "${REPO}.tmp.XXXXXX")
 trap 'rm -rf "$TEMP"' EXIT HUP INT TERM
 
 printf '# core7 cpm repository\n# name version archive size\n' > "$TEMP/INDEX"
+PACKAGE_COUNT=0
 for port in $PORTS; do
+	if grep -Eq '^NO_PACKAGE[[:space:]]*=[[:space:]]*yes[[:space:]]*$' \
+	    "$OS_ROOT/ports/$port/Makefile"; then
+		printf 'build-cpm-repo: skipping boot-only port %s\n' "$port" >&2
+		continue
+	fi
 	stage=$(mktemp -d "$TEMP/stage.XXXXXX")
 	make -s -C "$OS_ROOT/ports/$port" install DESTDIR="$stage"
 	archive="$TEMP/$port-$VERSION.cpm"
@@ -26,9 +32,10 @@ for port in $PORTS; do
 	size=$(wc -c < "$archive")
 	printf '%s %s %s %s\n' "$port" "$VERSION" "$(basename -- "$archive")" "$size" \
 		>> "$TEMP/INDEX"
+	PACKAGE_COUNT=$((PACKAGE_COUNT + 1))
 	rm -rf "$stage"
 done
 rm -rf "$REPO"
 mv "$TEMP" "$REPO"
 trap - EXIT HUP INT TERM
-printf 'build-cpm-repo: wrote %s packages to %s\n' "$(printf '%s\n' "$PORTS" | wc -l)" "$REPO"
+printf 'build-cpm-repo: wrote %s packages to %s\n' "$PACKAGE_COUNT" "$REPO"

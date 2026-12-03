@@ -23,11 +23,13 @@ Usage:
   scripts/sync-openbsd.sh        # fetch upstream sources for ports/
   make ports                    # build every synced port
   make shell                    # build/install upstream oksh as /bin/sh
+  scripts/sync-openbsd-installer.sh
+  make installer                # install upstream OpenBSD installer scripts
   make -C ports/cat check
   make cpm                      # build host and static target cpm
   make -C src/pkg check
   make packages                 # build packages in a temporary/local repo
-  make release CPM_VERSION=7.6-2  # publish packages as a GitHub Release
+  make release CPM_VERSION=7.6-3  # publish packages as a GitHub Release
   make install-packages         # install the port packages into rootfs
   QEMU_INSTALLER=1 make run     # boot the OpenBSD-style package installer
   . ./env.sh
@@ -42,11 +44,12 @@ Package manager:
 
 Boot image:
 
-  The initramfs contains the upstream oksh shell, `/etc/rc`, `/etc/profile`,
-  cpm, and a small installer at `/sbin/core7-installer`. With
-  `QEMU_INSTALLER=1`, the installer can install local `.cpm` archives from
-  `/packages` into `/mnt`; disk partitioning and network setup are intentionally
-  separate follow-up layers.
+  The initramfs contains the upstream oksh shell, linked as `/bin/ksh` and
+  `/bin/sh`, plus the upstream OpenBSD `install.sub`, `install.md`, and
+  `dot.profile` sources. `/sbin/core7-installer` keeps OpenBSD's
+  Install/Upgrade/Autoinstall/Shell entry flow for Core7 packages. Set
+  `CORE7_NATIVE_INSTALLER=1` to enter the upstream disk installer directly;
+  that path requires the OpenBSD disk/network utility set in the ramdisk.
 
 The package manager is developed independently at:
   https://github.com/core7l/core7-cpm

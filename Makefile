@@ -7,7 +7,7 @@ INITRAMFS := $(OS_ROOT)/build/initramfs.img.gz
 PORTS := $(notdir $(patsubst %/Makefile,%,$(wildcard $(OS_ROOT)/ports/*/Makefile)))
 
 .PHONY: all check compat ports cpm packages release install-cpm \
-	install-packages init shell initramfs run clean
+	install-packages init shell installer initramfs run clean
 
 all: compat initramfs
 
@@ -63,7 +63,11 @@ $(OS_ROOT)/rootfs/init: $(OS_ROOT)/src/init/init.c
 shell: compat
 	$(MAKE) -C $(OS_ROOT)/ports/ksh install DESTDIR=$(OS_ROOT)/rootfs
 
-initramfs: init shell install-cpm
+installer: shell
+	$(MAKE) -C $(OS_ROOT)/ports/openbsd-installer install \
+		DESTDIR=$(OS_ROOT)/rootfs
+
+initramfs: init shell install-cpm installer
 	$(OS_ROOT)/scripts/mkinitramfs.sh $(INITRAMFS)
 
 run: initramfs

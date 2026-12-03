@@ -18,13 +18,19 @@ make -C ports/cat install DESTDIR=$PWD/rootfs
 `make ports` builds every port, and `make check` runs the port tests
 whose sources have been synced.
 
-The tree currently contains 44 ports. `ksh` is built from the pinned upstream
+The tree currently contains 45 ports. `ksh` is built from the pinned upstream
 oksh 7.9 source and is installed as both `/bin/ksh` and `/bin/sh`:
 
 ```sh
 scripts/sync-oksh.sh
 make -C ports/ksh check
 ```
+
+`openbsd-installer` is the upstream OpenBSD ramdisk installer source, pinned by
+commit and checksum. It installs `install`, `upgrade`, `autoinstall`, the
+amd64 `install.md`, and the official ramdisk profile into the initramfs. It is
+boot-only and intentionally excluded from `.cpm` archives because cpm preserves
+regular files only while the upstream ramdisk layout requires symlinks.
 
 ## Ports
 
@@ -74,3 +80,4 @@ make -C ports/ksh check
 | `locale` | `usr.bin/locale` | none | standalone |
 | `mesg` | `usr.bin/mesg` | none | `unveil` stub |
 | `ksh` | oksh 7.9 | none | upstream OpenBSD ksh; `/bin/sh` and `/bin/ksh` |
+| `openbsd-installer` | `distrib/miniroot` | none | upstream `install.sub`, amd64 `install.md`, and `dot.profile` |

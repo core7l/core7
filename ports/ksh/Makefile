@@ -33,7 +33,7 @@ check: all
 install: all
 	install -d $(DESTDIR)/bin
 	install -m 0755 $(BUILD)/ksh $(DESTDIR)/bin/ksh
-	install -m 0755 $(BUILD)/ksh $(DESTDIR)/bin/sh
+	ln -f $(DESTDIR)/bin/ksh $(DESTDIR)/bin/sh
 
 clean:
 	rm -rf $(BUILD)
