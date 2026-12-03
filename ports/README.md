@@ -28,4 +28,5 @@ whose sources have been synced.
 | `false` | `usr.bin/false` | none | standalone |
 | `pwd` | `bin/pwd` | none | `pledge` |
 | `rmdir` | `bin/rmdir` | none | `pledge` |
+| `sleep` | `bin/sleep` | none | standalone |
 | `sync` | `bin/sync` | none | standalone |
