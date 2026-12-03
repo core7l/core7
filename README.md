@@ -27,7 +27,7 @@ Usage:
   make cpm                      # build host and static target cpm
   make -C src/pkg check
   make packages                 # build packages in a temporary/local repo
-  make release CPM_VERSION=7.6-1  # publish packages as a GitHub Release
+  make release CPM_VERSION=7.6-2  # publish packages as a GitHub Release
   make install-packages         # install the port packages into rootfs
   QEMU_INSTALLER=1 make run     # boot the OpenBSD-style package installer
   . ./env.sh
