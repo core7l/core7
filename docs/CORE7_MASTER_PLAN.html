@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>core7 master plan</title>
+<style>
+@page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+body { font-family: sans-serif; color: #18212b; line-height: 1.35; font-size: 10.5pt; }
+h1 { color: #102a43; font-size: 28pt; margin: 0 0 8pt; }
+h2 { color: #1f4e79; border-bottom: 1px solid #9fbad0; padding-bottom: 3pt; margin-top: 18pt; }
+h3 { color: #2f6690; margin-top: 12pt; }
+.cover { page-break-after: always; padding-top: 80mm; }
+.eyebrow { color: #3b82a0; letter-spacing: 2pt; text-transform: uppercase; font-size: 9pt; }
+.subtitle { font-size: 15pt; color: #52606d; }
+.meta { margin-top: 28pt; color: #52606d; }
+.callout { background: #eef6fb; border-left: 4px solid #3b82a0; padding: 9pt 12pt; margin: 10pt 0; }
+table { width: 100%; border-collapse: collapse; margin: 8pt 0 12pt; }
+th { background: #dcecf7; text-align: left; }
+th, td { border: 1px solid #b8c7d1; padding: 5pt 6pt; vertical-align: top; }
+code, pre { font-family: monospace; background: #f4f6f8; }
+code { padding: 1pt 3pt; }
+pre { padding: 8pt; white-space: pre-wrap; border: 1px solid #d7dee5; }
+.small { font-size: 9pt; color: #52606d; }
+.page { page-break-before: always; }
+.done { color: #18794e; font-weight: bold; }
+.next { color: #9a6700; font-weight: bold; }
+</style>
+</head>
+<body>
+<section class="cover">
+  <div class="eyebrow">Core7 operating system</div>
+  <h1>Master plan</h1>
+  <p class="subtitle">A small, auditable Linux + musl system with an OpenBSD-inspired userland.</p>
+  <p class="meta"><strong>Revision:</strong> 2026-12-03<br>
+  <strong>Target:</strong> x86_64-linux-musl, static binaries, Clang/LLD<br>
+  <strong>Kernel:</strong> Linux 6.6.21<br>
+  <strong>Userspace:</strong> musl 1.2.5 + selected OpenBSD utilities</p>
+  <div class="callout"><strong>North star.</strong> Core7 should remain understandable from bootloader to shell prompt. Every new subsystem must justify its size, have a deterministic test, and fail visibly instead of silently weakening the system.</div>
+</section>
+
+<h2>1. Current state</h2>
+<p>Core7 is a statically linked x86_64 initramfs system. The repository contains a Clang/LLD wrapper toolchain, a musl sysroot, an OpenBSD compatibility archive, an init process, and a growing set of OpenBSD userland ports.</p>
+<table>
+<tr><th>Area</th><th>Status</th><th>Notes</th></tr>
+<tr><td>Build</td><td class="done">Working</td><td><code>make check</code> validates the toolchain, compat archive, ports, kernel and QEMU availability.</td></tr>
+<tr><td>Compat</td><td class="done">Working</td><td>BSD headers and libc/libutil helpers are statically linked through <code>libbsdcompat.a</code>.</td></tr>
+<tr><td>Userland</td><td class="done">43 ports</td><td>Small utilities are built from upstream OpenBSD sources and tested independently.</td></tr>
+<tr><td>Boot</td><td class="done">Working</td><td>PID 1 mounts virtual filesystems, supervises a shell when present, reaps children, and powers off cleanly when no shell is installed.</td></tr>
+<tr><td>Security</td><td class="next">Planned</td><td><code>pledge</code>/<code>unveil</code> are explicit permissive stubs until Linux enforcement is designed.</td></tr>
+<tr><td>Package manager</td><td class="next">Design phase</td><td>Use a small native Core7 manager first; evaluate FreeBSD package archive compatibility later.</td></tr>
+</table>
+
+<h2>2. Boot architecture</h2>
+<pre>Linux kernel
+    |
+    v
+initramfs /init  (src/init/init.c, PID 1)
+    |
+    +-- mount proc, sysfs, devtmpfs, devpts, /run, /tmp
+    +-- create /dev/fd, /dev/stdin, /dev/stdout, /dev/stderr
+    +-- set hostname and minimal environment
+    +-- execute /etc/rc when present
+    +-- supervise /bin/sh -l and reap orphaned children
+    +-- power off if the shell is not installed</pre>
+
+<h3>Init invariants</h3>
+<ul>
+<li>PID 1 never exits. If a child dies, it is reaped; if the shell dies, it is restarted.</li>
+<li>Mount failures are reported with the target path. The system can still reach an emergency shell when a non-critical virtual filesystem is unavailable.</li>
+<li>The child gets a session, controlling console, standard descriptors and a clean exec boundary.</li>
+<li>A shell-less image terminates deterministically instead of waiting forever for input.</li>
+</ul>
+
+<h2>3. Userland strategy</h2>
+<p>Port small, composable programs from the official OpenBSD source tree. Keep sources outside git and make <code>scripts/sync-openbsd.sh</code> the reproducible source manifest. Every port gets a small Makefile and a behavioral test.</p>
+<table>
+<tr><th>Tier</th><th>Examples</th><th>Rule</th></tr>
+<tr><td>Tier 1</td><td>cat, echo, pwd, mkdir, ln, head, cut, tr, wc, xargs</td><td>Portable POSIX/Linux APIs; port directly with compat headers.</td></tr>
+<tr><td>Tier 2</td><td>cmp, seq, locale, cal, column, fmt</td><td>Port directly, add only narrow libc or libutil glue when tested.</td></tr>
+<tr><td>Tier 3</td><td>tail, ls, rm, mv, chmod</td><td>Require deliberate adapters for kqueue, statfs, chflags or mount semantics; do not fake them.</td></tr>
+<tr><td>Tier 4</td><td>ksh/sh, networking tools, editors</td><td>Separate projects with their own dependency and security plans.</td></tr>
+</table>
+
+<div class="page"></div>
+<h2>4. Package manager decision</h2>
+<p>FreeBSD <code>pkg(8)</code> is a strong reference, but a full direct port is not the right first implementation for Core7. The upstream project is built around <code>libpkg</code>, SQLite, libarchive, OpenSSL and a larger configuration/repository stack. Core7 currently has a small static musl base and intentionally avoids that dependency surface.</p>
+<div class="callout"><strong>Decision:</strong> implement a native, small <code>cpm</code> (Core7 Package Manager). Add a compatibility reader for the useful subset of FreeBSD <code>.pkg</code> archives only after the native lifecycle is stable.</div>
+<h3>cpm v1 scope</h3>
+<ol>
+<li>Install a local package archive into a selectable root.</li>
+<li>List, inspect, verify and remove installed packages.</li>
+<li>Record package state in flat, line-oriented manifests under <code>/var/db/pkg/&lt;name&gt;</code>; no database dependency in v1.</li>
+<li>Use a tar archive with a small metadata member and a payload tree. Start with gzip because it is already present in the image toolchain.</li>
+<li>Verify SHA-256 before extraction and extract into a staging directory before an atomic rename.</li>
+<li>Reject absolute paths, <code>..</code> traversal, unsafe symlinks and duplicate ownership conflicts.</li>
+</ol>
+<h3>cpm v2 and repository work</h3>
+<ul>
+<li>Signed repository index and package manifests.</li>
+<li>Dependency solving with explicit ABI/architecture fields.</li>
+<li>HTTP(S) fetching and resumable downloads after a TLS-capable client is available.</li>
+<li>Optional FreeBSD <code>.pkg</code> adapter for tar + metadata, never a hard dependency on the full FreeBSD runtime stack.</li>
+</ul>
+
+<h2>5. Milestones</h2>
+<table>
+<tr><th>Milestone</th><th>Deliverable</th><th>Exit condition</th></tr>
+<tr><td>M0</td><td>Toolchain and sysroot</td><td>Static musl hello-world builds and runs.</td></tr>
+<tr><td>M1</td><td>Compat layer</td><td>Compat archive self-tests pass without glibc.</td></tr>
+<tr><td>M2</td><td>Init and virtual filesystems</td><td>QEMU boots, mounts, supervises and powers down cleanly.</td></tr>
+<tr><td>M3</td><td>Core userland</td><td>Essential file/text/process utilities are ported and installed into rootfs.</td></tr>
+<tr><td>M4</td><td>Native cpm v1</td><td>Install/list/verify/remove works in a temporary root.</td></tr>
+<tr><td>M5</td><td>Shell and rc system</td><td>Interactive shell starts through <code>/etc/rc</code> in QEMU.</td></tr>
+<tr><td>M6</td><td>Networking</td><td>Interface, DNS and package fetch work with explicit tests.</td></tr>
+<tr><td>M7</td><td>Security enforcement</td><td>pledge/unveil policy maps to namespaces, seccomp and filesystem restrictions.</td></tr>
+<tr><td>M8</td><td>Reproducible images</td><td>Same source/toolchain inputs produce byte-stable initramfs output.</td></tr>
+</table>
+
+<h2>6. Engineering rules</h2>
+<ul>
+<li>Prefer upstream source plus a narrow compat implementation over copied rewrites.</li>
+<li>No silent security stubs: every unsupported primitive is documented and tested as unsupported.</li>
+<li>No generated build outputs in git. Vendor sources are fetched by a versioned manifest.</li>
+<li>Each feature is an atomic commit with a focused test. Avoid commits that exist only to increase a count.</li>
+<li>Boot tests must run in QEMU; unit tests must run statically against the Core7 sysroot.</li>
+</ul>
+
+<h2>7. Immediate next actions</h2>
+<ol>
+<li>Add an explicit <code>make install-ports</code> target and install the selected Tier 1 tools into rootfs.</li>
+<li>Add <code>/etc/rc</code> and a shell port before enabling interactive boot.</li>
+<li>Implement cpm v1 against a temporary root and add archive traversal tests.</li>
+<li>Replace permissive pledge/unveil with a documented enforcement profile.</li>
+<li>Only then revisit kqueue/statfs/chflags-heavy ports.</li>
+</ol>
+<p class="small">This document is a project plan, not a claim that every future milestone is already implemented.</p>
+</body>
+</html>
