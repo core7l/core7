@@ -1,0 +1,50 @@
+#!/bin/sh
+
+set -u
+
+SOURCE=${CORE7_INSTALL_SOURCE:-/packages}
+TARGET=${CORE7_INSTALL_TARGET:-/mnt}
+
+printf '\nCore7 installer\n'
+printf 'Package source: %s\n' "$SOURCE"
+printf 'Target root:   %s\n\n' "$TARGET"
+printf '(I)nstall packages  (S)hell  (R)eboot  (P)oweroff\n'
+
+while :; do
+	printf 'installer> '
+	if ! read -r answer; then
+		exit 0
+	fi
+
+	case "$answer" in
+	[Ii]*)
+		found=0
+		if [ ! -d "$TARGET" ]; then
+			/bin/mkdir -p "$TARGET"
+		fi
+		for package in "$SOURCE"/*.cpm; do
+			[ -f "$package" ] || continue
+			found=1
+			printf 'Installing %s\n' "$package"
+			/usr/bin/cpm --root "$TARGET" install "$package" || exit 1
+		done
+		if [ "$found" -eq 0 ]; then
+			printf 'No .cpm packages found in %s\n' "$SOURCE"
+		else
+			printf 'Installation complete in %s\n' "$TARGET"
+		fi
+		;;
+	[Ss]*)
+		exit 0
+		;;
+	[Rr]*)
+		exit 10
+		;;
+	[Pp]*)
+		exit 11
+		;;
+	*)
+		printf 'Choose I, S, R, or P\n'
+		;;
+	esac
+done

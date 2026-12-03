@@ -1,0 +1,5 @@
+#!/bin/sh
+
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+export HOME=/root
+printf 'Core7 userspace ready\n'

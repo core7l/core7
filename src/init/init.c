@@ -129,6 +129,49 @@ poweroff(void)
 		pause();
 }
 
+static int
+cmdline_has(const char *option)
+{
+	char line[4096];
+	FILE *file;
+	char *match;
+	size_t length;
+
+	file = fopen("/proc/cmdline", "r");
+	if (file == NULL || fgets(line, sizeof(line), file) == NULL) {
+		if (file != NULL)
+			(void)fclose(file);
+		return 0;
+	}
+	(void)fclose(file);
+
+	length = strlen(option);
+	for (match = line; (match = strstr(match, option)) != NULL;
+	    match += length) {
+		if ((match == line || match[-1] == ' ') &&
+		    (match[length] == '\0' || match[length] == ' ' ||
+		    match[length] == '\n' || match[length] == '\t'))
+			return 1;
+	}
+	return 0;
+}
+
+static int
+run_installer(void)
+{
+	char *argv[] = { "/bin/sh", "/sbin/core7-installer", NULL };
+	pid_t pid;
+
+	if (access("/sbin/core7-installer", X_OK) != 0)
+		return 0;
+	pid = spawn("/bin/sh", argv);
+	if (pid < 0) {
+		perror("core7: installer");
+		return -1;
+	}
+	return wait_for(pid);
+}
+
 static void
 run_rc(void)
 {
@@ -183,6 +226,19 @@ main(void)
 	if (access("/bin/sh", X_OK) != 0) {
 		fprintf(stderr, "core7: /bin/sh is unavailable; powering off\n");
 		poweroff();
+	}
+
+	if (cmdline_has("core7.install=1")) {
+		int status = run_installer();
+
+		if (WIFEXITED(status) && WEXITSTATUS(status) == 10) {
+			sync();
+			(void)reboot(RB_AUTOBOOT);
+			for (;;)
+				pause();
+		}
+		if (WIFEXITED(status) && WEXITSTATUS(status) == 11)
+			poweroff();
 	}
 
 	run_rc();

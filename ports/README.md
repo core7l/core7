@@ -18,6 +18,14 @@ make -C ports/cat install DESTDIR=$PWD/rootfs
 `make ports` builds every port, and `make check` runs the port tests
 whose sources have been synced.
 
+The tree currently contains 44 ports. `ksh` is built from the pinned upstream
+oksh 7.9 source and is installed as both `/bin/ksh` and `/bin/sh`:
+
+```sh
+scripts/sync-oksh.sh
+make -C ports/ksh check
+```
+
 ## Ports
 
 | Port | Upstream | Patches | Notes |
@@ -65,3 +73,4 @@ whose sources have been synced.
 | `rev` | `usr.bin/rev` | none | standalone |
 | `locale` | `usr.bin/locale` | none | standalone |
 | `mesg` | `usr.bin/mesg` | none | `unveil` stub |
+| `ksh` | oksh 7.9 | none | upstream OpenBSD ksh; `/bin/sh` and `/bin/ksh` |

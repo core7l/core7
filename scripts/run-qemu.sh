@@ -15,6 +15,11 @@ if [ -w /dev/kvm ]; then
 	KVM_FLAGS="-enable-kvm -cpu host"
 fi
 
+CMDLINE="console=ttyS0,115200 rdinit=/init quiet"
+if [ "${QEMU_INSTALLER:-0}" = 1 ]; then
+	CMDLINE="$CMDLINE core7.install=1"
+fi
+
 # shellcheck disable=SC2086
 exec qemu-system-x86_64 \
 	$KVM_FLAGS \
@@ -23,5 +28,5 @@ exec qemu-system-x86_64 \
 	-m "$MEM" \
 	-nographic \
 	-no-reboot \
-	-append "console=ttyS0,115200 rdinit=/init quiet" \
+	-append "$CMDLINE" \
 	"$@"
