@@ -1,22 +1,21 @@
 #!/bin/sh
-
+# Core7's OpenBSD-style installer front end.
 set -u
 
 SOURCE=${CORE7_INSTALL_SOURCE:-/packages}
 TARGET=${CORE7_INSTALL_TARGET:-/mnt}
+ROOTFS_IMAGE=${CORE7_ROOTFS_IMAGE:-$SOURCE/core7-rootfs.ext4}
+ESP_IMAGE=${CORE7_ESP_IMAGE:-$SOURCE/core7-esp.fat}
 
 printf '\nCore7 installer\n'
 printf 'Package source: %s\n' "$SOURCE"
 printf 'Target root:   %s\n\n' "$TARGET"
 printf 'Welcome to the Core7 installation program.\n'
-printf '(I)nstall, (U)pgrade, (A)utoinstall or (S)hell? '
 
 install_packages()
 {
 	found=0
-	if [ ! -d "$TARGET" ]; then
-		/bin/mkdir -p "$TARGET"
-	fi
+	/bin/mkdir -p "$TARGET"
 	for package in "$SOURCE"/*.cpm; do
 		[ -f "$package" ] || continue
 		found=1
@@ -26,8 +25,97 @@ install_packages()
 	if [ "$found" -eq 0 ]; then
 		printf 'No .cpm packages found in %s\n' "$SOURCE"
 	else
-		printf 'Installation complete in %s\n' "$TARGET"
+		printf 'Package installation complete in %s\n' "$TARGET"
 	fi
+}
+
+mount_installer_media()
+{
+	[ -f "$ROOTFS_IMAGE" ] && return 0
+	/bin/mkdir -p /media
+	for device in /dev/sr0 /dev/sda /dev/sdb /dev/sdc; do
+		[ -b "$device" ] || continue
+		/bin/mount -t iso9660 -o ro "$device" /media >/dev/null 2>&1 || continue
+		[ -f /media/packages/core7-rootfs.ext4 ] || {
+			/bin/umount /media >/dev/null 2>&1 || true
+			continue
+		}
+		SOURCE=/media/packages
+		ROOTFS_IMAGE=$SOURCE/core7-rootfs.ext4
+		ESP_IMAGE=$SOURCE/core7-esp.fat
+		return 0
+	done
+	return 1
+}
+
+partition_device()
+{
+	disk=$1
+	part=$2
+	case "$disk" in
+	*[0-9]) printf '%sp%s\n' "$disk" "$part" ;;
+	*) printf '%s%s\n' "$disk" "$part" ;;
+	esac
+}
+
+install_disk()
+{
+	disk=${CORE7_INSTALL_DISK:-}
+	esp_device=
+	root_device=
+	answer=
+
+	[ -n "$disk" ] || {
+		printf 'Disk device (for example /dev/sda or /dev/nvme0n1): '
+		read -r disk || return 1
+	}
+	case "$disk" in
+	/dev/*) : ;;
+	*) printf 'The disk must be an absolute /dev path.\n' >&2; return 1 ;;
+	esac
+	[ -b "$disk" ] || {
+		printf 'Not a block device: %s\n' "$disk" >&2
+		return 1
+	}
+	mount_installer_media || true
+	[ -f "$ROOTFS_IMAGE" ] || {
+		printf 'Missing persistent root image: %s\n' "$ROOTFS_IMAGE" >&2
+		return 1
+	}
+	[ -f "$ESP_IMAGE" ] || {
+		printf 'Missing EFI System Partition image: %s\n' "$ESP_IMAGE" >&2
+		return 1
+	}
+
+	printf '\nWARNING: this will erase the partition table on %s.\n' "$disk"
+	printf 'Type ERASE-AND-INSTALL to continue: '
+	read -r answer || return 1
+	[ "$answer" = ERASE-AND-INSTALL ] || {
+		printf 'Installation cancelled.\n'
+		return 1
+	}
+
+	/sbin/core7part --create-standard --esp-size 512 \
+		--core7-sys-size 512 "$disk" || return 1
+	if command -v partprobe >/dev/null 2>&1; then
+		partprobe "$disk" >/dev/null 2>&1 || true
+	fi
+	/bin/sleep 1
+	esp_device=$(partition_device "$disk" 1)
+	root_device=$(partition_device "$disk" 3)
+	[ -b "$esp_device" ] && [ -b "$root_device" ] || {
+		printf 'Partition devices did not appear: %s %s\n' \
+			"$esp_device" "$root_device" >&2
+		return 1
+	}
+
+	printf 'Writing EFI System Partition to %s...\n' "$esp_device"
+	/bin/dd if="$ESP_IMAGE" of="$esp_device" bs=1M || return 1
+	printf 'Writing Core7 ext4 root filesystem to %s...\n' "$root_device"
+	/bin/dd if="$ROOTFS_IMAGE" of="$root_device" bs=1M || return 1
+	/bin/sync
+	printf '\nInstallation complete. Remove the installer media and reboot.\n'
+	return 10
 }
 
 if [ "${CORE7_NATIVE_INSTALLER:-0}" = 1 ]; then
@@ -35,19 +123,28 @@ if [ "${CORE7_NATIVE_INSTALLER:-0}" = 1 ]; then
 fi
 
 while :; do
+	printf '\n(I)nstall to disk, (U)pgrade packages, (A)utoinstall or (S)hell? '
 	if ! read -r answer; then
 		exit 0
 	fi
 
 	case "$answer" in
 	[Ii]*)
-		install_packages || exit 1
+		install_disk
+		status=$?
+		[ "$status" -eq 10 ] && exit 10
 		;;
 	[Uu]*)
 		install_packages || exit 1
 		;;
 	[Aa]*)
-		install_packages || exit 1
+		if [ -n "${CORE7_INSTALL_DISK:-}" ]; then
+			install_disk
+			status=$?
+			[ "$status" -eq 10 ] && exit 10
+		else
+			install_packages || exit 1
+		fi
 		;;
 	[Ss]*)
 		exit 0
@@ -56,5 +153,4 @@ while :; do
 		printf 'Choose I, U, A, or S\n'
 		;;
 	esac
-	printf '(I)nstall, (U)pgrade, (A)utoinstall or (S)hell? '
 done

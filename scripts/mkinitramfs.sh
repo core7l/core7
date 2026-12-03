@@ -13,7 +13,9 @@ mkdir -p "$(dirname -- "$OUT")"
 
 (
 	cd "$ROOTFS"
-	find . ! -name '.gitkeep' -print0 \
+	find . ! -name '.gitkeep' \
+		! -path './packages/core7-rootfs.ext4' \
+		! -path './packages/core7-esp.fat' -print0 \
 		| LC_ALL=C sort -z \
 		| cpio --null -o -H newc --owner=0:0 --quiet \
 		| gzip -9 > "$OUT"

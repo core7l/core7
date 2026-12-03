@@ -31,6 +31,8 @@ Usage:
   make packages                 # build packages in a temporary/local repo
   make release CPM_VERSION=7.6-3  # publish packages as a GitHub Release
   make install-packages         # install the port packages into rootfs
+  make iso                      # build a hybrid BIOS/UEFI installer ISO
+  make disk-image               # build a UEFI/GPT/ext4 raw disk image
   QEMU_INSTALLER=1 make run     # boot the OpenBSD-style package installer
   . ./env.sh
   make run
@@ -50,6 +52,27 @@ Boot image:
   Install/Upgrade/Autoinstall/Shell entry flow for Core7 packages. Set
   `CORE7_NATIVE_INSTALLER=1` to enter the upstream disk installer directly;
   that path requires the OpenBSD disk/network utility set in the ramdisk.
+
+Hardware installer:
+
+  `make iso` creates `build/core7-installer.iso`, a hybrid BIOS/UEFI image.
+  The installer mounts its ISO payload, creates a GPT layout with an EFI
+  System Partition and a `CORE7_SYS` ext4 root partition, then writes the
+  prebuilt payloads to the selected disk. It erases the selected disk only
+  after the exact `ERASE-AND-INSTALL` confirmation. `make disk-image` creates
+  `build/core7-uefi.img` for QEMU or USB writing; verify the destination
+  device before using `dd`.
+
+  The installed kernel command line uses `core7.root=LABEL=CORE7_SYS`.
+  PID 1 finds that ext4 label, moves `/proc`, `/sys`, `/dev`, `/run`, and
+  `/tmp` into the persistent root, then re-executes `/init`. The installed
+  root also carries `/etc/fstab` with the same label.
+
+  `make kernel-profile` validates that the checked-in kernel is an x86_64
+  bzImage with an EFI stub. Set `CORE7_KERNEL_CONFIG` to audit the complete
+  source-build `.config` against
+  `kernel/profiles/x86_64-uefi-generic.fragment`. Firmware is staged
+  explicitly through `CORE7_FIRMWARE_DIR`; see `firmware/README.md`.
 
 The package manager is developed independently at:
   https://github.com/core7l/core7-cpm

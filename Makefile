@@ -7,7 +7,8 @@ INITRAMFS := $(OS_ROOT)/build/initramfs.img.gz
 PORTS := $(notdir $(patsubst %/Makefile,%,$(wildcard $(OS_ROOT)/ports/*/Makefile)))
 
 .PHONY: all check compat ports cpm packages release install-cpm \
-	install-packages init shell installer initramfs run clean
+	install-packages init shell installer rootfs-image initramfs esp-image \
+	install-media disk-image iso kernel-profile run clean
 
 all: compat initramfs
 
@@ -42,6 +43,8 @@ install-packages: packages install-cpm
 
 check: compat
 	$(OS_ROOT)/toolchain/build-toolchain.sh --check
+	@sh -n $(OS_ROOT)/rootfs/sbin/core7-installer \
+		$(OS_ROOT)/scripts/*.sh
 	$(MAKE) -C $(OS_ROOT)/compat check
 	$(MAKE) -C $(OS_ROOT)/src/pkg check
 	@for p in $(PORTS); do \
@@ -52,7 +55,11 @@ check: compat
 		fi; \
 	done
 	@test -f $(OS_ROOT)/boot/vmlinuz && echo "kernel: OK ($(OS_ROOT)/boot/vmlinuz)"
+	$(OS_ROOT)/scripts/check-kernel-profile.sh $(OS_ROOT)/boot/vmlinuz
 	@command -v qemu-system-x86_64 >/dev/null && echo "qemu: OK"
+
+kernel-profile:
+	$(OS_ROOT)/scripts/check-kernel-profile.sh $(OS_ROOT)/boot/vmlinuz
 
 init: $(OS_ROOT)/rootfs/init
 
@@ -64,13 +71,36 @@ shell: compat
 	$(MAKE) -C $(OS_ROOT)/ports/ksh install DESTDIR=$(OS_ROOT)/rootfs
 
 installer: shell
+	$(MAKE) -C $(OS_ROOT)/ports/toybox install \
+		DESTDIR=$(OS_ROOT)/rootfs
 	$(MAKE) -C $(OS_ROOT)/ports/core7part install \
 		DESTDIR=$(OS_ROOT)/rootfs
 	$(MAKE) -C $(OS_ROOT)/ports/openbsd-installer install \
 		DESTDIR=$(OS_ROOT)/rootfs
 
-initramfs: init shell install-cpm installer
+rootfs-image: init shell install-cpm installer
+	$(OS_ROOT)/scripts/mkrootfs-image.sh $(OS_ROOT)/build/core7-rootfs.ext4
+	install -d $(OS_ROOT)/rootfs/packages
+	install -m 0644 $(OS_ROOT)/build/core7-rootfs.ext4 \
+		$(OS_ROOT)/rootfs/packages/core7-rootfs.ext4
+
+initramfs: rootfs-image
 	$(OS_ROOT)/scripts/mkinitramfs.sh $(INITRAMFS)
+
+esp-image: initramfs
+	$(OS_ROOT)/scripts/build-esp-image.sh $(OS_ROOT)/build/core7-esp.fat
+	install -d $(OS_ROOT)/rootfs/packages
+	install -m 0644 $(OS_ROOT)/build/core7-esp.fat \
+		$(OS_ROOT)/rootfs/packages/core7-esp.fat
+
+install-media: esp-image
+	$(OS_ROOT)/scripts/mkinitramfs.sh $(INITRAMFS)
+
+disk-image: install-media
+	$(OS_ROOT)/scripts/build-disk-image.sh $(OS_ROOT)/build/core7-uefi.img
+
+iso: install-media
+	$(OS_ROOT)/scripts/build-iso.sh $(OS_ROOT)/build/core7-installer.iso
 
 run: initramfs
 	$(OS_ROOT)/scripts/run-qemu.sh

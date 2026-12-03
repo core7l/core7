@@ -1,0 +1,2 @@
+# Core7 persistent root filesystem.
+LABEL=CORE7_SYS / ext4 defaults 0 1

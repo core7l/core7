@@ -1,6 +1,9 @@
 #include <errno.h>
+#include <dirent.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <signal.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,6 +15,10 @@
 #include <unistd.h>
 
 static volatile sig_atomic_t child_event;
+
+#ifndef PATH_MAX
+#define PATH_MAX 4096
+#endif
 
 static void
 on_sigchld(int signo)
@@ -157,6 +164,151 @@ cmdline_has(const char *option)
 }
 
 static int
+cmdline_value(const char *key, char *value, size_t value_size)
+{
+	char line[4096];
+	FILE *file;
+	char *start, *end;
+	size_t key_length, length;
+
+	if (value_size == 0)
+		return 0;
+	file = fopen("/proc/cmdline", "r");
+	if (file == NULL || fgets(line, sizeof(line), file) == NULL) {
+		if (file != NULL)
+			(void)fclose(file);
+		return 0;
+	}
+	(void)fclose(file);
+
+	key_length = strlen(key);
+	for (start = line; (start = strstr(start, key)) != NULL;
+	    start += key_length) {
+		if (start != line && start[-1] != ' ' && start[-1] != '\n' &&
+		    start[-1] != '\t')
+			continue;
+		end = start + key_length;
+		while (*end != '\0' && *end != ' ' && *end != '\n' &&
+		    *end != '\t')
+			end++;
+		length = (size_t)(end - (start + key_length));
+		if (length >= value_size)
+			length = value_size - 1;
+		memcpy(value, start + key_length, length);
+		value[length] = '\0';
+		return 1;
+	}
+	return 0;
+}
+
+static int
+is_core7_root(const char *device)
+{
+	unsigned char superblock[136];
+	uint16_t magic;
+	int fd;
+
+	fd = open(device, O_RDONLY | O_CLOEXEC);
+	if (fd < 0)
+		return 0;
+	if (pread(fd, superblock, sizeof(superblock), 1024) !=
+	    (ssize_t)sizeof(superblock)) {
+		(void)close(fd);
+		return 0;
+	}
+	(void)close(fd);
+
+	magic = (uint16_t)superblock[56] | ((uint16_t)superblock[57] << 8);
+	return magic == 0xef53 && memcmp(superblock + 120, "CORE7_SYS", 9) == 0;
+}
+
+static int
+find_root_device(const char *spec, char *device, size_t device_size)
+{
+	DIR *directory;
+	struct dirent *entry;
+	char candidate[PATH_MAX];
+	size_t length;
+
+	if (strncmp(spec, "/dev/", 5) == 0) {
+		if (access(spec, R_OK) == 0) {
+			(void)snprintf(device, device_size, "%s", spec);
+			return 0;
+		}
+		return -1;
+	}
+	if (strncmp(spec, "LABEL=", 6) != 0 ||
+	    strcmp(spec + 6, "CORE7_SYS") != 0)
+		return -1;
+
+	directory = opendir("/dev");
+	if (directory == NULL)
+		return -1;
+	while ((entry = readdir(directory)) != NULL) {
+		length = strlen(entry->d_name);
+		/* The standard Core7 layout puts the root filesystem in partition 3.
+		 * Checking the ext4 superblock and label prevents mounting an unrelated
+		 * partition with the same number. */
+		if (length == 0 || entry->d_name[length - 1] != '3')
+			continue;
+		if (snprintf(candidate, sizeof(candidate), "/dev/%s",
+		    entry->d_name) >= (int)sizeof(candidate))
+			continue;
+		if (is_core7_root(candidate)) {
+			(void)snprintf(device, device_size, "%s", candidate);
+			(void)closedir(directory);
+			return 0;
+		}
+	}
+	(void)closedir(directory);
+	return -1;
+}
+
+static int
+pivot_to_root(void)
+{
+	char spec[PATH_MAX];
+	char device[PATH_MAX];
+	const char *mounts[] = { "/proc", "/sys", "/dev", "/run", "/tmp" };
+	size_t i;
+
+	if (!cmdline_value("core7.root=", spec, sizeof(spec)))
+		return 0;
+	if (find_root_device(spec, device, sizeof(device)) < 0) {
+		fprintf(stderr, "core7: persistent root %s was not found\n", spec);
+		return -1;
+	}
+	if (mkdir("/newroot", 0755) < 0 && errno != EEXIST) {
+		perror("core7: /newroot");
+		return -1;
+	}
+	if (mount(device, "/newroot", "ext4", 0, NULL) < 0) {
+		perror("core7: mount persistent root");
+		return -1;
+	}
+	for (i = 0; i < sizeof(mounts) / sizeof(mounts[0]); i++) {
+		char target[PATH_MAX];
+
+		(void)snprintf(target, sizeof(target), "/newroot%s", mounts[i]);
+		(void)mkdir(target, 0755);
+		if (mount(mounts[i], target, NULL, MS_MOVE, NULL) < 0 &&
+		    errno != EINVAL && errno != ENOENT)
+			perror(target);
+	}
+	if (chdir("/newroot") < 0 || chroot(".") < 0) {
+		perror("core7: chroot persistent root");
+		return -1;
+	}
+	(void)setenv("CORE7_PIVOTED", "1", 1);
+	{
+		char *argv[] = { "/init", NULL };
+		execv(argv[0], argv);
+	}
+	perror("core7: /init after root pivot");
+	return -1;
+}
+
+static int
 run_installer(void)
 {
 	char *argv[] = { "/bin/sh", "/sbin/core7-installer", NULL };
@@ -210,6 +362,7 @@ int
 main(void)
 {
 	struct sigaction sa;
+	int pivoted;
 
 	umask(022);
 	memset(&sa, 0, sizeof(sa));
@@ -217,7 +370,11 @@ main(void)
 	sigemptyset(&sa.sa_mask);
 	(void)sigaction(SIGCHLD, &sa, NULL);
 
-	setup_filesystems();
+	pivoted = getenv("CORE7_PIVOTED") != NULL;
+	if (!pivoted)
+		setup_filesystems();
+	if (!pivoted && pivot_to_root() < 0 && cmdline_has("core7.root="))
+		fprintf(stderr, "core7: continuing in installer/rescue environment\n");
 	(void)sethostname("core7", 5);
 	(void)setenv("PATH", "/bin:/sbin:/usr/bin:/usr/sbin", 1);
 	(void)setenv("HOME", "/root", 1);

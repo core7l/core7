@@ -3,3 +3,22 @@
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin
 export HOME=/root
 printf 'Core7 userspace ready\n'
+
+# /etc/rc is a short-lived child of PID 1. Keep the network worker alive
+# after this shell exits and hands control to the login shell.
+trap '' HUP
+
+if [ "${CORE7_NETWORK:-1}" = 1 ] && [ -x /bin/dhcp ]; then
+	for netdev in /sys/class/net/*; do
+		iface=${netdev##*/}
+		case "$iface" in
+		lo|sit*) continue ;;
+		esac
+		printf 'Starting DHCP on %s\n' "$iface"
+		/bin/ifconfig "$iface" up >/dev/null 2>&1 || true
+		(
+			/bin/sleep 2
+			/bin/dhcp -f -i "$iface"
+		) >/dev/null 2>&1 &
+	done
+fi
