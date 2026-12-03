@@ -57,7 +57,7 @@ $(PROG): $(OBJS) $(LIB)
 
 check: $(PROG)
 	@if [ -f $(CURDIR)/test.sh ]; then \
-		sh $(CURDIR)/test.sh $(PROG); \
+		sh $(CURDIR)/test.sh $(abspath $(PROG)); \
 	else \
 		echo "$(PORTNAME): no test.sh"; \
 	fi

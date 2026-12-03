@@ -26,3 +26,6 @@ whose sources have been synced.
 | `echo` | `bin/echo` | none | `pledge` |
 | `true` | `usr.bin/true` | none | standalone |
 | `false` | `usr.bin/false` | none | standalone |
+| `pwd` | `bin/pwd` | none | `pledge` |
+| `rmdir` | `bin/rmdir` | none | `pledge` |
+| `sync` | `bin/sync` | none | standalone |
