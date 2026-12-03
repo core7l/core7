@@ -4,6 +4,9 @@
 /ROADMAP.txt
 /CORE7_MASTER_PLAN.md
 /CORE7_MASTER_PLAN.txt
+/CORE7_MASTER_PLAN.*
+/docs/*PLAN*.html
+/docs/*PLAN*.pdf
 /dist/
 /vendor/
 /src/**/*.o
