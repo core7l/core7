@@ -39,3 +39,6 @@ Package manager:
 
 The package manager is developed independently at:
   https://github.com/core7l/core7-cpm
+
+The public binary package repository is:
+  https://github.com/core7l/core7-packages
