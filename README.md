@@ -23,5 +23,16 @@ Usage:
   scripts/sync-openbsd.sh        # fetch upstream sources for ports/
   make ports                    # build every synced port
   make -C ports/cat check
+  make cpm                      # build host and static target cpm
+  make -C src/pkg check
+  make packages                 # package every port under dist/cpm/repo
+  make install-packages         # install the port packages into rootfs
   . ./env.sh
   make run
+
+Package manager:
+
+  cpm stores installed manifests in /var/db/cpm/installed and treats
+  /var/cache/cpm/packages as disposable archive cache. The build repository
+  is dist/cpm/repo and is ignored because it is generated output. See
+  src/pkg/README.md for the format and storage rationale.

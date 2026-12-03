@@ -6,7 +6,8 @@ CFLAGS ?= -O2 -Wall -Wextra
 INITRAMFS := $(OS_ROOT)/build/initramfs.img.gz
 PORTS := $(notdir $(patsubst %/Makefile,%,$(wildcard $(OS_ROOT)/ports/*/Makefile)))
 
-.PHONY: all check compat ports init initramfs run clean
+.PHONY: all check compat ports cpm packages install-cpm install-packages \
+	init initramfs run clean
 
 all: compat initramfs
 
@@ -18,9 +19,24 @@ ports:
 		$(MAKE) -C $(OS_ROOT)/ports/$$p || exit 1; \
 	done
 
+cpm: compat
+	$(MAKE) -C $(OS_ROOT)/src/pkg all
+
+packages: cpm ports
+	$(OS_ROOT)/scripts/build-cpm-repo.sh
+
+install-cpm: cpm
+	$(MAKE) -C $(OS_ROOT)/src/pkg install DESTDIR=$(OS_ROOT)/rootfs
+
+install-packages: packages install-cpm
+	@for p in $(OS_ROOT)/dist/cpm/repo/*.cpm; do \
+		$(OS_ROOT)/build/obj/cpm/cpm --root $(OS_ROOT)/rootfs install $$p || exit 1; \
+	done
+
 check: compat
 	$(OS_ROOT)/toolchain/build-toolchain.sh --check
 	$(MAKE) -C $(OS_ROOT)/compat check
+	$(MAKE) -C $(OS_ROOT)/src/pkg check
 	@for p in $(PORTS); do \
 		if $(MAKE) -s -C $(OS_ROOT)/ports/$$p source >/dev/null 2>&1; then \
 			$(MAKE) -C $(OS_ROOT)/ports/$$p check || exit 1; \
