@@ -18,7 +18,7 @@ make -C ports/cat install DESTDIR=$PWD/rootfs
 `make ports` builds every port, and `make check` runs the port tests
 whose sources have been synced.
 
-The tree currently contains 48 ports. `ksh` is built from the pinned upstream
+The tree currently contains 52 ports. `ksh` is built from the pinned upstream
 oksh 7.9 source and is installed as both `/bin/ksh` and `/bin/sh`:
 
 ```sh
@@ -53,10 +53,14 @@ regular files only while the upstream ramdisk layout requires symlinks.
 | `false` | `usr.bin/false` | none | standalone |
 | `head` | `usr.bin/head` | none | `pledge`, `strtonum` |
 | `hostname` | `bin/hostname` | none | standalone |
+| `join` | `usr.bin/join` | none | `pledge` |
+| `jot` | `usr.bin/jot` | none | `strtonum`, `arc4random` |
 | `kill` | `bin/kill` | none | `pledge`, `strtonum` |
 | `ln` | `bin/ln` | none | `pledge` |
 | `mkdir` | `bin/mkdir` | none | `pledge`, `setmode` |
+| `nice` | `usr.bin/nice` | none | `pledge` |
 | `nl` | `usr.bin/nl` | none | `pledge` |
+| `nohup` | `usr.bin/nohup` | none | `pledge` |
 | `paste` | `usr.bin/paste` | none | `pledge` |
 | `pwd` | `bin/pwd` | none | `pledge` |
 | `printf` | `usr.bin/printf` | none | `pledge` |

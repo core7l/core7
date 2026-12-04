@@ -52,7 +52,9 @@ bin/csh/error.c bin/csh/exec.c bin/csh/exp.c bin/csh/extern.h
 bin/csh/file.c bin/csh/func.c bin/csh/glob.c bin/csh/hist.c
 bin/csh/init.c bin/csh/lex.c bin/csh/misc.c bin/csh/parse.c
 bin/csh/pathnames.h bin/csh/proc.c bin/csh/proc.h bin/csh/sem.c
-bin/csh/set.c bin/csh/str.c bin/csh/time.c"
+bin/csh/set.c bin/csh/str.c bin/csh/time.c
+usr.bin/join/join.c usr.bin/jot/jot.c
+usr.bin/nice/nice.c usr.bin/nohup/nohup.c"
 
 check=0
 if [ "${1:-}" = "--check" ]; then
