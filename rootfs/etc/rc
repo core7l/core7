@@ -3,6 +3,10 @@
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin
 export HOME=/root
 printf 'Core7 userspace ready\n'
+[ -f /etc/motd ] && cat /etc/motd
+if [ -r /etc/hostname ]; then
+	hostname "$(cat /etc/hostname)" 2>/dev/null || true
+fi
 
 # /etc/rc is a short-lived child of PID 1. Keep the network worker alive
 # after this shell exits and hands control to the login shell.
