@@ -22,7 +22,7 @@ Usage:
   make check
   scripts/sync-openbsd.sh        # fetch upstream sources for ports/
   make ports                    # build every synced port
-  make shell                    # build/install upstream oksh as /bin/sh
+  make shell                    # build/install oksh and csh as /bin/sh, /bin/csh
   scripts/sync-openbsd-installer.sh
   make installer                # install upstream OpenBSD installer scripts
   make -C ports/cat check
@@ -47,11 +47,15 @@ Package manager:
 Boot image:
 
   The initramfs contains the upstream oksh shell, linked as `/bin/ksh` and
-  `/bin/sh`, plus the upstream OpenBSD `install.sub`, `install.md`, and
-  `dot.profile` sources. `/sbin/core7-installer` keeps OpenBSD's
-  Install/Upgrade/Autoinstall/Shell entry flow for Core7 packages. Set
-  `CORE7_NATIVE_INSTALLER=1` to enter the upstream disk installer directly;
+  `/bin/sh`, the upstream OpenBSD `csh`, and the upstream OpenBSD `install.sub`,
+  `install.md`, and `dot.profile` sources. `/sbin/core7-installer` keeps
+  OpenBSD's Install/Upgrade/Autoinstall/Shell entry flow for Core7 packages.
+  Set `CORE7_NATIVE_INSTALLER=1` to enter the upstream disk installer directly;
   that path requires the OpenBSD disk/network utility set in the ramdisk.
+
+  The base rootfs also carries `/etc/passwd`, `/etc/group`, `/etc/hosts`,
+  `/etc/hostname`, `/etc/motd`, `/etc/shells`, and csh startup files. The
+  default login shell is `/bin/sh`; run `csh` for the C shell.
 
 Hardware installer:
 
