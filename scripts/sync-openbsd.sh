@@ -45,7 +45,14 @@ usr.bin/renice/renice.c usr.bin/what/what.c usr.bin/locale/locale.c
 usr.bin/rev/rev.c usr.bin/cal/cal.c usr.bin/column/column.c
 usr.bin/fmt/fmt.c
 usr.bin/tty/tty.c usr.bin/mesg/mesg.c
-usr.bin/true/true.c usr.bin/false/false.c"
+usr.bin/true/true.c usr.bin/false/false.c
+bin/csh/alloc.c bin/csh/char.c bin/csh/char.h bin/csh/const.c
+bin/csh/csh.c bin/csh/csh.h bin/csh/dir.c bin/csh/dir.h bin/csh/dol.c
+bin/csh/error.c bin/csh/exec.c bin/csh/exp.c bin/csh/extern.h
+bin/csh/file.c bin/csh/func.c bin/csh/glob.c bin/csh/hist.c
+bin/csh/init.c bin/csh/lex.c bin/csh/misc.c bin/csh/parse.c
+bin/csh/pathnames.h bin/csh/proc.c bin/csh/proc.h bin/csh/sem.c
+bin/csh/set.c bin/csh/str.c bin/csh/time.c"
 
 check=0
 if [ "${1:-}" = "--check" ]; then
