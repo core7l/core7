@@ -8,7 +8,8 @@ PORTS := $(notdir $(patsubst %/Makefile,%,$(wildcard $(OS_ROOT)/ports/*/Makefile
 
 .PHONY: all check compat ports cpm packages release install-cpm \
 	install-packages init shell installer rootfs-image initramfs esp-image \
-	install-media disk-image iso kernel-profile runtimes libffi pcre2 zlib glib wayland run clean
+	install-media disk-image iso kernel-profile runtimes libffi pcre2 zlib glib wayland \
+	desktop-runtime desktop-check run clean
 
 all: compat initramfs
 
@@ -79,6 +80,12 @@ glib: libffi pcre2 zlib
 wayland: libffi
 	$(OS_ROOT)/scripts/build-wayland.sh
 
+desktop-runtime: glib wayland
+	$(OS_ROOT)/scripts/stage-desktop-runtime.sh
+
+desktop-check: desktop-runtime
+	$(OS_ROOT)/scripts/check-desktop-stack.sh
+
 init: $(OS_ROOT)/rootfs/init
 
 $(OS_ROOT)/rootfs/init: $(OS_ROOT)/src/init/init.c
@@ -97,7 +104,7 @@ installer: shell
 	$(MAKE) -C $(OS_ROOT)/ports/openbsd-installer install \
 		DESTDIR=$(OS_ROOT)/rootfs
 
-rootfs-image: init shell install-cpm installer
+rootfs-image: init shell install-cpm installer desktop-runtime
 	$(OS_ROOT)/scripts/mkrootfs-image.sh $(OS_ROOT)/build/core7-rootfs.ext4
 	install -d $(OS_ROOT)/rootfs/packages
 	install -m 0644 $(OS_ROOT)/build/core7-rootfs.ext4 \

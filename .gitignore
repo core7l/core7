@@ -1,6 +1,8 @@
 /build/*
 !/build/.gitkeep
 /rootfs/init
+/rootfs/lib/*
+!/rootfs/lib/.gitkeep
 /ROADMAP.txt
 /CORE7_MASTER_PLAN.md
 /CORE7_MASTER_PLAN.txt
@@ -16,6 +18,8 @@
 /rootfs/packages/*
 /rootfs/usr/bin/*
 !/rootfs/usr/bin/.gitkeep
+/rootfs/usr/libexec/*
+!/rootfs/usr/libexec/.gitkeep
 /rootfs/var/db/cpm/installed/*
 !/rootfs/var/db/cpm/installed/.gitkeep
 /dist/
