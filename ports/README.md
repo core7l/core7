@@ -26,6 +26,10 @@ scripts/sync-oksh.sh
 make -C ports/ksh check
 ```
 
+`toybox` and `openbsd-installer` are base-image components; the cpm repository
+builder skips them because the multicall binary and the upstream ramdisk layout
+are not regular-file package trees.
+
 `openbsd-installer` is the upstream OpenBSD ramdisk installer source, pinned by
 commit and checksum. It installs `install`, `upgrade`, `autoinstall`, the
 amd64 `install.md`, and the official ramdisk profile into the initramfs. It is
