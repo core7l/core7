@@ -87,6 +87,7 @@ $(OS_ROOT)/rootfs/init: $(OS_ROOT)/src/init/init.c
 
 shell: compat
 	$(MAKE) -C $(OS_ROOT)/ports/ksh install DESTDIR=$(OS_ROOT)/rootfs
+	$(MAKE) -C $(OS_ROOT)/ports/csh install DESTDIR=$(OS_ROOT)/rootfs
 
 installer: shell
 	$(MAKE) -C $(OS_ROOT)/ports/toybox install \
