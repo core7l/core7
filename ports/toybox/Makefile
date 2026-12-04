@@ -43,8 +43,11 @@ check: all
 install: all
 	install -d $(DESTDIR)/bin $(DESTDIR)/sbin
 	install -m 0755 $(MASTERDIR)/toybox $(DESTDIR)/bin/toybox
-	@for name in cp dd df dhcp dmesg fdisk find grep ifconfig ls mount mv partprobe \
-		rm route sed stat tar timeout umount; do \
+	@for name in cp dd df dhcp dmesg fdisk find grep ifconfig ls mount mv \
+		partprobe rm route sed stat tar timeout umount \
+		uname poweroff reboot halt ps free date uptime top \
+		login su killall mktemp chmod chown chgrp du cpio clear od \
+		md5sum sha1sum base64 netstat ping wget nc gunzip zcat; do \
 		ln -sf toybox $(DESTDIR)/bin/$$name 2>/dev/null || \
 		ln -sf ../bin/toybox $(DESTDIR)/sbin/$$name; \
 	done
