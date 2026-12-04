@@ -1,6 +1,10 @@
 #ifndef _CORE7_BSD_COMPAT_H_
 #define _CORE7_BSD_COMPAT_H_
 
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+
 /*
  * core7 BSD compatibility layer.
  *
@@ -19,6 +23,7 @@
 #include <stddef.h>
 #include <signal.h>
 #include <stdio.h>
+#include <time.h>
 
 /*
  * Some musl headers use `__unused` as a struct member name.  Parse them
@@ -136,6 +141,10 @@ int	timingsafe_memcmp(const void *, const void *, size_t);
 
 /* stdio.h */
 char	*fparseln(FILE *, size_t *, size_t *, const char *, int);
+int	 fpurge(FILE *);
+FILE	*funopen(const void *, int (*)(void *, char *, int),
+	    int (*)(void *, const char *, int), off_t (*)(void *, off_t, int),
+	    int (*)(void *));
 
 /* libutil fparseln flags */
 #ifndef FPARSELN_UNESCESC
@@ -149,6 +158,18 @@ char	*fparseln(FILE *, size_t *, size_t *, const char *, int);
 /* termios / readpassphrase bits missing on Linux. */
 #ifndef TCSASOFT
 #define TCSASOFT	0
+#endif
+#ifndef CCEQ
+#define CCEQ(val, c)	((c) == (val) && (val) != _POSIX_VDISABLE)
+#endif
+#ifndef ALTWERASE
+#define ALTWERASE	0
+#endif
+#ifndef VSTATUS
+#define VSTATUS		18
+#endif
+#ifndef TIOCSTAT
+#define TIOCSTAT	0
 #endif
 #ifndef _PASSWORD_LEN
 #define _PASSWORD_LEN	128
@@ -164,6 +185,9 @@ char	*fparseln(FILE *, size_t *, size_t *, const char *, int);
 #ifndef _PATH_DEVDB
 #define _PATH_DEVDB	"/etc/termcap"
 #endif
+#ifndef _PATH_CSHELL
+#define _PATH_CSHELL	"/bin/csh"
+#endif
 
 /* unistd.h */
 void	*setmode(const char *);
@@ -173,6 +197,7 @@ void	setprogname(const char *);
 void	setproctitle(const char *, ...);
 int	pledge(const char *, const char *);
 int	unveil(const char *, const char *);
+void	closefrom(int);
 
 /* pwd.h / grp.h */
 const char *user_from_uid(uid_t, int);
@@ -193,6 +218,7 @@ __dead void errc(int, int, const char *, ...);
 
 /* OpenBSD's signal-name table, used by kill(1). */
 extern const char *sys_signame[];
+extern const char *sys_siglist[];
 
 __END_DECLS
 

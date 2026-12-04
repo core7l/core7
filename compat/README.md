@@ -38,8 +38,9 @@ make -C compat check    # compat self-tests
 | `<stdlib.h>` | `strtonum`, `mergesort`, `heapsort`, `recallocarray` | `strtonum.c`, `mergesort.c`, `heapsort.c`, `recallocarray.c` |
 | `<stdlib.h>` | `arc4random`, `arc4random_buf`, `arc4random_uniform` | `arc4random.c` |
 | `<string.h>` | `strmode`, `timingsafe_bcmp`, `timingsafe_memcmp` | `strmode.c`, `timingsafe_*.c` |
-| `<stdio.h>` | `fparseln` and `FPARSELN_*` | `fparseln.c` |
-| `<unistd.h>` | `setmode`, `getmode`, `getprogname`, `setprogname`, `pledge`, `unveil`, `setproctitle` | `setmode.c`, `getprogname.c`, `pledge.c`, `setproctitle.c` |
+| `<stdio.h>` | `fparseln`, `fpurge`, `funopen` and `FPARSELN_*` | `fparseln.c`, `funopen.c` |
+| `<unistd.h>` | `setmode`, `getmode`, `getprogname`, `setprogname`, `pledge`, `unveil`, `setproctitle`, `closefrom` | `setmode.c`, `getprogname.c`, `pledge.c`, `setproctitle.c`, `closefrom.c` |
+| `<glob.h>` | `glob`, `globfree` and the BSD `GLOB_*` flags | `glob.c` |
 | `<pwd.h>`, `<grp.h>` | `user_from_uid`, `group_from_gid`, `uid_from_user`, `gid_from_group` | `pwcache.c` |
 | `<util.h>` | `getbsize` | `getbsize.c` |
 | `<fts.h>` | `fts_open`, `fts_close`, `fts_read`, `fts_set`, `fts_children` | `fts.c` |
@@ -75,6 +76,14 @@ archive deliberately omits them.
 * `arc4random()` is implemented directly on `getentropy(2)` instead of
   vendoring the OpenBSD ChaCha state machine.  Linux `getentropy` is
   cheap and fork-safe, so no per-process reseed state is required.
+* `<glob.h>` and `glob(3)` come from OpenBSD.  The compat header and
+  implementation take precedence over musl's smaller `glob_t`, so programs
+  built against this layer see the BSD flags (`GLOB_QUOTE`, `GLOB_BRACE`,
+  `GLOB_NOMAGIC`, `GLOB_MAGCHAR`, ...).  Statically linked core7 programs
+  are the only consumers of the symbol.
+* `funopen(3)` is a small core7 shim over musl's `fopencookie(3)`.
+  `fpurge(3)` and `closefrom(3)` are declared here because musl does not
+  declare them, even though the archive provides their implementations.
 * `sys/tree.h` is the OpenBSD header, but the generated functions need
   `-Wno-null-pointer-arithmetic` on Clang; the compat Makefile sets it.
 * Some musl headers (`bits/stat.h`, `mqueue.h`, `sys/msg.h`, `sys/shm.h`,
@@ -84,6 +93,7 @@ archive deliberately omits them.
 ## Vendored upstream code
 
 `fts.c`, `fts.h`, `vis.c`, `vis.h`, `unvis.c`, `queue.h`, `tree.h`,
+`glob.c`, `glob.h`, `charclass.h`,
 `setmode.c`, `strmode.c`, `strtonum.c`, `getbsize.c`, `pwcache.c`,
 `mergesort.c`, `heapsort.c`, `fparseln.c`, `readpassphrase.c`,
 `timingsafe_bcmp.c` and `timingsafe_memcmp.c` are OpenBSD/NetBSD sources.
