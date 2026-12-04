@@ -2,6 +2,9 @@
 
 CORE7_ROOT ?= $(abspath ../..)
 PORTNAME = toybox
+# toybox installs one multicall binary plus symlinks; cpm archives preserve
+# regular files only, so the base image carries toybox directly.
+NO_PACKAGE = yes
 TOYBOX_VERSION ?= 0.8.12
 MASTERDIR := $(CORE7_ROOT)/vendor/toybox/$(TOYBOX_VERSION)
 CORE7_CC ?= $(CORE7_ROOT)/toolchain/scripts/core7-cc
