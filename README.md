@@ -79,9 +79,18 @@ Hardware installer:
   source-build `.config` against
   `kernel/profiles/x86_64-uefi-generic.fragment`. Firmware is staged
   explicitly through `CORE7_FIRMWARE_DIR`; see `firmware/README.md`.
-  To test a persistent-root image in QEMU, set `QEMU_DISK=build/core7-uefi.img`
-  and `QEMU_BIOS` to an OVMF firmware file. The kernel build requires the host
-  `elfutils` development headers because Linux `objtool` uses libelf.
+  To boot the persistent-root disk image in QEMU:
+
+  ```sh
+  QEMU_DISK=build/core7-uefi.img \
+  QEMU_BIOS=/usr/share/qemu/edk2-x86_64-code.fd make run
+  ```
+
+  Split EDK2/OVMF `*-code.fd` firmware is mapped through pflash and its
+  variable store is kept in `build/qemu-uefi-vars.fd`; set `QEMU_VARS` to use
+  a different template. Without `QEMU_DISK`, `make run` boots the host-built
+  kernel and initramfs only. The kernel build requires the host `elfutils`
+  development headers because Linux `objtool` uses libelf.
 
 The package manager is developed independently at:
   https://github.com/core7l/core7-cpm

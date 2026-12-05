@@ -8,6 +8,7 @@ INITRD=${INITRD:-"$OS_ROOT/build/initramfs.img.gz"}
 MEM=${QEMU_MEM:-512M}
 DISK=${QEMU_DISK:-}
 BIOS=${QEMU_BIOS:-}
+VARS=${QEMU_VARS:-}
 
 KVM_FLAGS=""
 if [ -w /dev/kvm ]; then
@@ -37,15 +38,40 @@ else
 		exit 1
 	}
 fi
+
+UEFI=0
 if [ -n "$BIOS" ]; then
 	[ -f "$BIOS" ] || {
 		printf 'run-qemu: missing firmware at %s\n' "$BIOS" >&2
 		exit 1
 	}
+	case "$BIOS" in
+	*[Cc][Oo][Dd][Ee].fd)
+		# EDK2/OVMF split firmware: the code fd must be mapped through
+		# pflash together with a writable variable store.  Passing it to
+		# -bios only works for a single combined image.
+		if [ -z "$VARS" ]; then
+			dir=$(dirname -- "$BIOS")
+			for candidate in "$dir/edk2-x86_64-vars.fd" \
+			    "$dir/edk2-i386-vars.fd" "$dir/OVMF_VARS.fd" \
+			    "$dir/OVMF_VARS.secboot.fd"; do
+				if [ -f "$candidate" ]; then
+					VARS=$candidate
+					break
+				fi
+			done
+		fi
+		[ -n "$VARS" ] && [ -f "$VARS" ] || {
+			printf 'run-qemu: no writable UEFI varstore found; set QEMU_VARS\n' >&2
+			exit 1
+		}
+		UEFI=1
+		;;
+	esac
 fi
 
 # Keep the caller's extra arguments first and append the generated ones so
-# "$CMDLINE" stays a single argument.
+# every value stays a single argument.
 set -- "$@" -m "$MEM" -nographic -no-reboot
 if [ -n "$DISK" ]; then
 	set -- "$@" -drive "file=$DISK,format=raw,if=virtio"
@@ -53,7 +79,19 @@ else
 	set -- "$@" -kernel "$KERNEL" -initrd "$INITRD" -append "$CMDLINE"
 fi
 if [ -n "$BIOS" ]; then
-	set -- "$@" -bios "$BIOS"
+	if [ "$UEFI" = 1 ]; then
+		VARSFILE="$OS_ROOT/build/qemu-uefi-vars.fd"
+		if [ ! -f "$VARSFILE" ] || \
+		    [ "$(wc -c < "$VARSFILE")" != "$(wc -c < "$VARS")" ]; then
+			cp "$VARS" "$VARSFILE"
+			chmod u+w "$VARSFILE"
+		fi
+		set -- "$@" -machine q35 \
+		    -drive "if=pflash,format=raw,readonly=on,file=$BIOS" \
+		    -drive "if=pflash,format=raw,file=$VARSFILE"
+	else
+		set -- "$@" -bios "$BIOS"
+	fi
 fi
 
 # shellcheck disable=SC2086

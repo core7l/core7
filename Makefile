@@ -144,7 +144,11 @@ disk-image: install-media
 iso: install-media
 	$(OS_ROOT)/scripts/build-iso.sh $(OS_ROOT)/build/core7-installer.iso
 
+ifneq ($(QEMU_DISK),)
+run:
+else
 run: initramfs
+endif
 	$(OS_ROOT)/scripts/run-qemu.sh
 
 clean:
