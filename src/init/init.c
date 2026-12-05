@@ -127,6 +127,32 @@ wait_for(pid_t pid)
 	return status;
 }
 
+/*
+ * Load the storage and HID modules that are shipped in the initramfs.  They
+ * are needed before the persistent root can be found on NVMe, USB or virtio
+ * media.  Missing modules are harmless: the kernel may have them built in.
+ */
+static void
+load_boot_modules(void)
+{
+	static const char *modules[] = {
+		"nvme", "usb-storage", "uas", "virtio_blk",
+		"hid", "hid-generic", "usbhid", NULL
+	};
+	char *argv[16];
+	int i, n;
+
+	if (access("/sbin/modprobe", X_OK) != 0)
+		return;
+	argv[0] = "/sbin/modprobe";
+	argv[1] = "-q";
+	argv[2] = "-a";
+	for (i = 0, n = 3; modules[i] != NULL && n < 15; i++)
+		argv[n++] = (char *)modules[i];
+	argv[n] = NULL;
+	(void)wait_for(spawn("/sbin/modprobe", argv));
+}
+
 static void
 poweroff(void)
 {
@@ -371,8 +397,10 @@ main(void)
 	(void)sigaction(SIGCHLD, &sa, NULL);
 
 	pivoted = getenv("CORE7_PIVOTED") != NULL;
-	if (!pivoted)
+	if (!pivoted) {
 		setup_filesystems();
+		load_boot_modules();
+	}
 	if (!pivoted && pivot_to_root() < 0 && cmdline_has("core7.root="))
 		fprintf(stderr, "core7: continuing in installer/rescue environment\n");
 	(void)sethostname("core7", 5);

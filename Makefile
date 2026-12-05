@@ -8,7 +8,7 @@ PORTS := $(notdir $(patsubst %/Makefile,%,$(wildcard $(OS_ROOT)/ports/*/Makefile
 
 .PHONY: all check compat ports cpm packages release install-cpm \
 	install-packages init shell installer rootfs-image initramfs esp-image \
-	install-media disk-image iso kernel-profile runtimes libffi pcre2 zlib glib wayland \
+	install-media disk-image iso kernel kernel-profile runtimes libffi pcre2 zlib glib wayland \
 	desktop-runtime desktop-check run clean
 
 all: compat initramfs
@@ -48,6 +48,7 @@ check: compat
 		$(OS_ROOT)/scripts/*.sh
 	$(MAKE) -C $(OS_ROOT)/compat check
 	$(MAKE) -C $(OS_ROOT)/src/pkg check
+	$(MAKE) -C $(OS_ROOT)/src/modutils check CORE7_CC=$(CC)
 	@for p in $(PORTS); do \
 		if $(MAKE) -s -C $(OS_ROOT)/ports/$$p source >/dev/null 2>&1; then \
 			$(MAKE) -C $(OS_ROOT)/ports/$$p check || exit 1; \
@@ -61,6 +62,19 @@ check: compat
 
 kernel-profile:
 	$(OS_ROOT)/scripts/check-kernel-profile.sh $(OS_ROOT)/boot/vmlinuz
+
+linux:
+	$(OS_ROOT)/scripts/sync-linux.sh --check || \
+		$(OS_ROOT)/scripts/sync-linux.sh
+
+kernel-config: linux
+	$(OS_ROOT)/scripts/gen-kernel-config.sh
+
+kernel: linux
+	$(OS_ROOT)/scripts/build-linux.sh
+
+modutils: compat
+	$(MAKE) -C $(OS_ROOT)/src/modutils CORE7_CC=$(CC)
 
 runtimes:
 	$(OS_ROOT)/toolchain/build-runtimes.sh
@@ -96,15 +110,17 @@ shell: compat
 	$(MAKE) -C $(OS_ROOT)/ports/ksh install DESTDIR=$(OS_ROOT)/rootfs
 	$(MAKE) -C $(OS_ROOT)/ports/csh install DESTDIR=$(OS_ROOT)/rootfs
 
-installer: shell
+installer: shell modutils
 	$(MAKE) -C $(OS_ROOT)/ports/toybox install \
 		DESTDIR=$(OS_ROOT)/rootfs
 	$(MAKE) -C $(OS_ROOT)/ports/core7part install \
 		DESTDIR=$(OS_ROOT)/rootfs
 	$(MAKE) -C $(OS_ROOT)/ports/openbsd-installer install \
 		DESTDIR=$(OS_ROOT)/rootfs
+	$(MAKE) -C $(OS_ROOT)/src/modutils install CORE7_CC=$(CC) \
+		DESTDIR=$(OS_ROOT)/rootfs
 
-rootfs-image: init shell install-cpm installer desktop-runtime
+rootfs-image: init shell install-cpm installer desktop-runtime kernel
 	$(OS_ROOT)/scripts/mkrootfs-image.sh $(OS_ROOT)/build/core7-rootfs.ext4
 	install -d $(OS_ROOT)/rootfs/packages
 	install -m 0644 $(OS_ROOT)/build/core7-rootfs.ext4 \

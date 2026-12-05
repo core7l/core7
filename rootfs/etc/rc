@@ -8,6 +8,17 @@ if [ -r /etc/hostname ]; then
 	hostname "$(cat /etc/hostname)" 2>/dev/null || true
 fi
 
+# Load hardware-specific drivers when the kernel build selected them as
+# modules.  Storage and HID modules are already loaded by /init from the
+# initramfs; this covers devices discovered after the root pivot.
+MODPROBE=/sbin/modprobe
+[ -x "$MODPROBE" ] || MODPROBE=/bin/modprobe
+if [ -x "$MODPROBE" ]; then
+	"$MODPROBE" -a i915 amdgpu nouveau e1000e igb igc r8169 iwlwifi \
+		rtw88_pci ath10k_pci ath11k_pci mt7921e snd_hda_intel snd_usb_audio \
+		usb_storage uas >/dev/null 2>&1 || true
+fi
+
 # /etc/rc is a short-lived child of PID 1. Keep the network worker alive
 # after this shell exits and hands control to the login shell.
 trap '' HUP

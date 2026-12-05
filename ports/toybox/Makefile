@@ -50,7 +50,8 @@ install: all
 		partprobe rm route sed stat tar timeout umount \
 		uname poweroff reboot halt ps free date uptime top \
 		login su killall mktemp chmod chown chgrp du cpio clear od \
-		md5sum sha1sum base64 netstat ping wget nc gunzip zcat; do \
+		md5sum sha1sum base64 netstat ping wget nc gunzip zcat \
+		insmod lsmod; do \
 		ln -sf toybox $(DESTDIR)/bin/$$name 2>/dev/null || \
 		ln -sf ../bin/toybox $(DESTDIR)/sbin/$$name; \
 	done
