@@ -22,6 +22,8 @@ Usage:
   make check
   scripts/sync-openbsd.sh        # fetch upstream sources for ports/
   make ports                    # build every synced port
+  make kernel                   # build Linux 6.6.21 and install its modules
+  make kernel-profile           # audit the embedded kernel config
   make shell                    # build/install oksh and csh as /bin/sh, /bin/csh
   scripts/sync-openbsd-installer.sh
   make installer                # install upstream OpenBSD installer scripts
@@ -77,6 +79,9 @@ Hardware installer:
   source-build `.config` against
   `kernel/profiles/x86_64-uefi-generic.fragment`. Firmware is staged
   explicitly through `CORE7_FIRMWARE_DIR`; see `firmware/README.md`.
+  To test a persistent-root image in QEMU, set `QEMU_DISK=build/core7-uefi.img`
+  and `QEMU_BIOS` to an OVMF firmware file. The kernel build requires the host
+  `elfutils` development headers because Linux `objtool` uses libelf.
 
 The package manager is developed independently at:
   https://github.com/core7l/core7-cpm

@@ -1,0 +1,27 @@
+#!/bin/sh
+# pkg-config wrapper for the kernel build.
+#
+# Most hosts have elfutils-devel installed, in which case the real
+# pkg-config is used.  When the headers live outside the system prefix, set
+# CORE7_LIBELF_INCLUDE and CORE7_LIBELF_LIBDIR (or CORE7_LIBELF_LIBS).
+set -eu
+
+if [ "${1:-}" = "libelf" ]; then
+	case "${2:-}" in
+	--cflags)
+		printf '%s\n' "-I${CORE7_LIBELF_INCLUDE:?CORE7_LIBELF_INCLUDE is not set}"
+		exit 0
+		;;
+	--libs)
+		if [ -n "${CORE7_LIBELF_LIBS:-}" ]; then
+			printf '%s\n' "$CORE7_LIBELF_LIBS"
+		else
+			printf '%s\n' \
+			    "-L${CORE7_LIBELF_LIBDIR:?CORE7_LIBELF_LIBDIR is not set} -lelf -l:libzstd.so.1 -l:libz.so.1"
+		fi
+		exit 0
+		;;
+	esac
+fi
+
+exec pkg-config "$@"
