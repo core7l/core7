@@ -8,6 +8,14 @@ if [ -r /etc/hostname ]; then
 	hostname "$(cat /etc/hostname)" 2>/dev/null || true
 fi
 
+# Toybox ping uses SOCK_DGRAM ping sockets, which the kernel gates by
+# net.ipv4.ping_group_range.  Open the range so the console shell can use
+# ping without a manual sysctl.
+if [ -w /proc/sys/net/ipv4/ping_group_range ]; then
+	printf '0 99999999\n' \
+	    > /proc/sys/net/ipv4/ping_group_range 2>/dev/null || true
+fi
+
 # Load hardware-specific drivers when the kernel build selected them as
 # modules.  Storage and HID modules are already loaded by /init from the
 # initramfs; this covers devices discovered after the root pivot.

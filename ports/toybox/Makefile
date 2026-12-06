@@ -51,7 +51,7 @@ install: all
 		uname poweroff reboot halt ps free date uptime top \
 		login su killall mktemp chmod chown chgrp du cpio clear od \
 		md5sum sha1sum base64 netstat ping wget nc gunzip zcat \
-		insmod lsmod readlink realpath; do \
+		insmod lsmod readlink realpath ping6 sysctl sntp; do \
 		ln -sf toybox $(DESTDIR)/bin/$$name 2>/dev/null || \
 		ln -sf ../bin/toybox $(DESTDIR)/sbin/$$name; \
 	done
