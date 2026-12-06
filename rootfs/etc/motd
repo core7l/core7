@@ -1,6 +1,7 @@
 Core7 - Linux 6.6 + musl + OpenBSD userland
 
   shells     /bin/sh (oksh), /bin/ksh, /bin/csh
+  fetch      fastfetch
   packages   /usr/bin/cpm
   installer  boot the installer ISO and choose (I)nstall
   docs       /README.md

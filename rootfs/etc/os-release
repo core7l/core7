@@ -1,0 +1,8 @@
+NAME="Core7"
+ID=core7
+ID_LIKE=linux
+PRETTY_NAME="Core7 1.0"
+VERSION="1.0"
+VERSION_ID="1.0"
+HOME_URL="https://github.com/core7l/core7"
+BUG_REPORT_URL="https://github.com/core7l/core7/issues"

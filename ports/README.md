@@ -18,13 +18,17 @@ make -C ports/cat install DESTDIR=$PWD/rootfs
 `make ports` builds every port, and `make check` runs the port tests
 whose sources have been synced.
 
-The tree currently contains 52 ports. `ksh` is built from the pinned upstream
+The tree currently contains 54 ports. `ksh` is built from the pinned upstream
 oksh 7.9 source and is installed as both `/bin/ksh` and `/bin/sh`:
 
 ```sh
 scripts/sync-oksh.sh
 make -C ports/ksh check
 ```
+
+`fastfetch` is built from pinned upstream 2.71.0 with the desktop detection
+libraries disabled. It installs `/usr/bin/fastfetch` and the Core7 text-logo
+config under `/root/.config/fastfetch` and `/etc/skel`.
 
 `toybox` and `openbsd-installer` are base-image components; the cpm repository
 builder skips them because the multicall binary and the upstream ramdisk layout
@@ -90,4 +94,5 @@ regular files only while the upstream ramdisk layout requires symlinks.
 | `ksh` | oksh 7.9 | none | upstream OpenBSD ksh; `/bin/sh` and `/bin/ksh` |
 | `csh` | `bin/csh` | none | upstream C shell; generated `const.h`/`error.h`, BSD `glob(3)` |
 | `openbsd-installer` | `distrib/miniroot` | none | upstream `install.sub`, amd64 `install.md`, and `dot.profile` |
+| `fastfetch` | fastfetch 2.71.0 | none | static musl build; text-logo config in `files/` |
 | `core7part` | nux9 installer subsystem | Core7 naming | GPT/ESP/BIOS partition layout with dry-run mode |

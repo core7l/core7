@@ -21,10 +21,12 @@ Usage:
 
   make check
   scripts/sync-openbsd.sh        # fetch upstream sources for ports/
+  scripts/sync-fastfetch.sh      # fetch fastfetch for ports/fastfetch
   make ports                    # build every synced port
   make kernel                   # build Linux 6.6.21 and install its modules
   make kernel-profile           # audit the embedded kernel config
   make shell                    # build/install oksh and csh as /bin/sh, /bin/csh
+  make -C ports/fastfetch check # build the Core7 fetch program
   scripts/sync-openbsd-installer.sh
   make installer                # install upstream OpenBSD installer scripts
   make -C ports/cat check

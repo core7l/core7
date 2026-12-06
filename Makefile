@@ -117,6 +117,8 @@ installer: shell modutils
 		DESTDIR=$(OS_ROOT)/rootfs
 	$(MAKE) -C $(OS_ROOT)/ports/openbsd-installer install \
 		DESTDIR=$(OS_ROOT)/rootfs
+	$(MAKE) -C $(OS_ROOT)/ports/fastfetch install \
+		DESTDIR=$(OS_ROOT)/rootfs
 	$(MAKE) -C $(OS_ROOT)/src/modutils install CORE7_CC=$(CC) \
 		DESTDIR=$(OS_ROOT)/rootfs
 
