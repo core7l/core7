@@ -126,7 +126,8 @@ fi
 
 # The installer payloads are added to the ISO separately; they must not be
 # embedded recursively in the initramfs.
-rm -f "$STAGE/packages/core7-rootfs.ext4" "$STAGE/packages/core7-esp.fat"
+rm -f "$STAGE/packages/core7-rootfs.ext4" "$STAGE/packages/core7-esp.fat" \
+    "$STAGE/packages/core7-bios-boot.img" "$STAGE/packages/core7-bios-core.img"
 
 (
 	cd "$STAGE"

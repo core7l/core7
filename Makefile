@@ -8,7 +8,9 @@ PORTS := $(notdir $(patsubst %/Makefile,%,$(wildcard $(OS_ROOT)/ports/*/Makefile
 
 .PHONY: all check compat ports cpm packages release install-cpm \
 	install-packages init shell installer rootfs-image initramfs esp-image \
-	install-media disk-image iso kernel kernel-profile runtimes libffi pcre2 zlib glib wayland \
+	bios-image core7resize core7bios install-media disk-image iso checksums \
+	kernel kernel-profile runtimes \
+	libffi pcre2 zlib glib wayland \
 	desktop-runtime desktop-check run clean
 
 all: compat initramfs
@@ -49,6 +51,8 @@ check: compat
 	$(MAKE) -C $(OS_ROOT)/compat check
 	$(MAKE) -C $(OS_ROOT)/src/pkg check
 	$(MAKE) -C $(OS_ROOT)/src/modutils check CORE7_CC=$(CC)
+	$(MAKE) -C $(OS_ROOT)/src/core7resize check CORE7_CC=$(CC)
+	$(MAKE) -C $(OS_ROOT)/src/core7bios check CORE7_CC=$(CC)
 	@for p in $(PORTS); do \
 		if $(MAKE) -s -C $(OS_ROOT)/ports/$$p source >/dev/null 2>&1; then \
 			$(MAKE) -C $(OS_ROOT)/ports/$$p check || exit 1; \
@@ -75,6 +79,12 @@ kernel: linux
 
 modutils: compat
 	$(MAKE) -C $(OS_ROOT)/src/modutils CORE7_CC=$(CC)
+
+core7resize:
+	$(MAKE) -C $(OS_ROOT)/src/core7resize CORE7_CC=$(CC)
+
+core7bios:
+	$(MAKE) -C $(OS_ROOT)/src/core7bios CORE7_CC=$(CC)
 
 runtimes:
 	$(OS_ROOT)/toolchain/build-runtimes.sh
@@ -110,7 +120,7 @@ shell: compat
 	$(MAKE) -C $(OS_ROOT)/ports/ksh install DESTDIR=$(OS_ROOT)/rootfs
 	$(MAKE) -C $(OS_ROOT)/ports/csh install DESTDIR=$(OS_ROOT)/rootfs
 
-installer: shell modutils
+installer: shell modutils core7resize core7bios
 	$(MAKE) -C $(OS_ROOT)/ports/toybox install \
 		DESTDIR=$(OS_ROOT)/rootfs
 	$(MAKE) -C $(OS_ROOT)/ports/core7part install \
@@ -120,6 +130,10 @@ installer: shell modutils
 	$(MAKE) -C $(OS_ROOT)/ports/fastfetch install \
 		DESTDIR=$(OS_ROOT)/rootfs
 	$(MAKE) -C $(OS_ROOT)/src/modutils install CORE7_CC=$(CC) \
+		DESTDIR=$(OS_ROOT)/rootfs
+	$(MAKE) -C $(OS_ROOT)/src/core7resize install CORE7_CC=$(CC) \
+		DESTDIR=$(OS_ROOT)/rootfs
+	$(MAKE) -C $(OS_ROOT)/src/core7bios install CORE7_CC=$(CC) \
 		DESTDIR=$(OS_ROOT)/rootfs
 
 rootfs-image: init shell install-cpm installer desktop-runtime kernel
@@ -131,11 +145,16 @@ rootfs-image: init shell install-cpm installer desktop-runtime kernel
 initramfs: rootfs-image
 	$(OS_ROOT)/scripts/mkinitramfs.sh $(INITRAMFS)
 
-esp-image: initramfs
+bios-image:
+	$(OS_ROOT)/scripts/build-bios-image.sh
+
+esp-image: initramfs bios-image
 	$(OS_ROOT)/scripts/build-esp-image.sh $(OS_ROOT)/build/core7-esp.fat
 	install -d $(OS_ROOT)/rootfs/packages
 	install -m 0644 $(OS_ROOT)/build/core7-esp.fat \
-		$(OS_ROOT)/rootfs/packages/core7-esp.fat
+		$(OS_ROOT)/build/core7-bios-boot.img \
+		$(OS_ROOT)/build/core7-bios-core.img \
+		$(OS_ROOT)/rootfs/packages/
 
 install-media: esp-image
 	$(OS_ROOT)/scripts/mkinitramfs.sh $(INITRAMFS)
@@ -145,6 +164,12 @@ disk-image: install-media
 
 iso: install-media
 	$(OS_ROOT)/scripts/build-iso.sh $(OS_ROOT)/build/core7-installer.iso
+
+checksums:
+	cd $(OS_ROOT)/build && sha256sum \
+		core7-installer.iso core7-uefi.img core7-rootfs.ext4 \
+		core7-esp.fat core7-bios-boot.img core7-bios-core.img \
+		initramfs.img.gz > SHA256SUMS
 
 ifneq ($(QEMU_DISK),)
 run:

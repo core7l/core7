@@ -220,7 +220,9 @@ static void print_usage(const char *prog) {
     printf("  --create-standard    Create ESP + BIOS Boot + CORE7_SYS + Home/Data (remainder)\n");
     printf("  --create-data        Create one Linux data partition over the whole disk\n");
     printf("  --esp-size <MB>      Set ESP partition size in MB (default: 512)\n");
-    printf("  --core7-sys-size <MB>  Set CORE7_SYS partition size in MB (default: 2048)\n");
+    printf("  --core7-sys-size <MB|fill>\n");
+    printf("                       Set CORE7_SYS size in MB, or 'fill' to use the\n");
+    printf("                       remainder of the disk (default: 2048)\n");
     printf("  --no-core7-sys       Omit the CORE7_SYS partition (ESP + BIOS + Home only)\n");
     printf("  --dry-run            Compute and report the layout, write nothing\n");
     printf("  -q, --quiet          Print only the CORE7_PART<n>_* keys\n");
@@ -240,6 +242,7 @@ int main(int argc, char **argv) {
     uint64_t esp_size_mb = 512;
     uint64_t core7_sys_size_mb = 2048;
     int opt_no_core7_sys = 0;
+    int opt_fill = 0;
     int opt_data = 0;
     int opt_dry = 0;
     int opt_quiet = 0;
@@ -260,8 +263,14 @@ int main(int argc, char **argv) {
             esp_size_mb = strtoull(argv[++i], NULL, 10);
             if (esp_size_mb < 64) esp_size_mb = 64;
         } else if (strcmp(argv[i], "--core7-sys-size") == 0 && i + 1 < argc) {
-            core7_sys_size_mb = strtoull(argv[++i], NULL, 10);
-            if (core7_sys_size_mb < 256) core7_sys_size_mb = 256;
+            const char *size = argv[++i];
+            if (strcmp(size, "fill") == 0 || strcmp(size, "rest") == 0 ||
+                strcmp(size, "remainder") == 0) {
+                opt_fill = 1;
+            } else {
+                core7_sys_size_mb = strtoull(size, NULL, 10);
+                if (core7_sys_size_mb < 256) core7_sys_size_mb = 256;
+            }
         } else if (strcmp(argv[i], "--no-core7-sys") == 0) {
             opt_no_core7_sys = 1;
         } else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
@@ -402,14 +411,30 @@ int main(int argc, char **argv) {
     uint64_t core7_sys_sectors = 0;
     uint64_t core7_sys_start = 0;
     uint64_t core7_sys_end = 0;
+    int make_home = 0;
+
     if (!opt_no_core7_sys) {
-        core7_sys_sectors = (core7_sys_size_mb * 1024 * 1024) / SECTOR_SIZE;
-        /* clamp so the Home partition always keeps at least 256MB */
-        if (core7_sys_sectors > last_usable - bios_end - 1 - (256 * 1024 * 1024) / SECTOR_SIZE) {
-            core7_sys_sectors = last_usable - bios_end - 1 - (256 * 1024 * 1024) / SECTOR_SIZE;
-        }
         core7_sys_start = bios_end + 1;
-        core7_sys_end = core7_sys_start + core7_sys_sectors - 1;
+        if (opt_fill) {
+            /* Use the whole remainder for CORE7_SYS; no Home partition. */
+            core7_sys_end = last_usable;
+        } else {
+            uint64_t available = last_usable - bios_end - 1;
+            uint64_t reserve = (256 * 1024 * 1024) / SECTOR_SIZE;
+
+            core7_sys_sectors = (core7_sys_size_mb * 1024 * 1024) / SECTOR_SIZE;
+            /* clamp so the Home partition always keeps at least 256MB */
+            if (available > reserve)
+                available -= reserve;
+            else
+                available = 0;
+            if (core7_sys_sectors > available)
+                core7_sys_sectors = available;
+            core7_sys_end = core7_sys_start + core7_sys_sectors - 1;
+            make_home = 1;
+        }
+    } else {
+        make_home = 1;
     }
 
     uint64_t root_start = (core7_sys_end ? core7_sys_end : bios_end) + 1;
@@ -442,12 +467,16 @@ int main(int argc, char **argv) {
     }
 
     /* Partition 4: Linux Data (used as persistent /home) */
-    entries[opt_no_core7_sys ? 2 : 3].type_guid = GUID_CORE7_ROOT;
-    generate_uuid(&entries[opt_no_core7_sys ? 2 : 3].unique_guid);
-    entries[opt_no_core7_sys ? 2 : 3].starting_lba = root_start;
-    entries[opt_no_core7_sys ? 2 : 3].ending_lba = root_end;
-    entries[opt_no_core7_sys ? 2 : 3].attributes = 0;
-    ascii_to_utf16le("core7 Home", entries[opt_no_core7_sys ? 2 : 3].name, 36);
+    if (make_home) {
+        int home = opt_no_core7_sys ? 2 : 3;
+
+        entries[home].type_guid = GUID_CORE7_ROOT;
+        generate_uuid(&entries[home].unique_guid);
+        entries[home].starting_lba = root_start;
+        entries[home].ending_lba = root_end;
+        entries[home].attributes = 0;
+        ascii_to_utf16le("core7 Home", entries[home].name, 36);
+    }
     }
 
     uint32_t entries_crc = crc32(entries, sizeof(entries));

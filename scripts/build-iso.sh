@@ -31,6 +31,8 @@ need_file "$KERNEL"
 need_file "$INITRAMFS"
 need_file "$PAYLOAD_ROOT/core7-rootfs.ext4"
 need_file "$PAYLOAD_ROOT/core7-esp.fat"
+need_file "$PAYLOAD_ROOT/core7-bios-boot.img"
+need_file "$PAYLOAD_ROOT/core7-bios-core.img"
 need_command grub-mkrescue
 need_command xorriso
 
@@ -39,6 +41,17 @@ install -m 0644 "$KERNEL" "$STAGE/boot/vmlinuz"
 install -m 0644 "$INITRAMFS" "$STAGE/boot/core7.initrd"
 install -m 0644 "$PAYLOAD_ROOT/core7-rootfs.ext4" "$STAGE/packages/core7-rootfs.ext4"
 install -m 0644 "$PAYLOAD_ROOT/core7-esp.fat" "$STAGE/packages/core7-esp.fat"
+install -m 0644 "$PAYLOAD_ROOT/core7-bios-boot.img" \
+	"$STAGE/packages/core7-bios-boot.img"
+install -m 0644 "$PAYLOAD_ROOT/core7-bios-core.img" \
+	"$STAGE/packages/core7-bios-core.img"
+
+# Keep the .cpm packages on the ISO so the live "(U)pgrade packages" path
+# uses the same payload directory as the disk installer.
+for package in "$PAYLOAD_ROOT"/*.cpm; do
+	[ -f "$package" ] || continue
+	install -m 0644 "$package" "$STAGE/packages/"
+done
 
 cat >"$STAGE/boot/grub/grub.cfg" <<'EOF'
 set timeout=5

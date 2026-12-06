@@ -10,7 +10,7 @@ Directories:
   boot/       kernel image (vmlinuz)
   toolchain/  core7-cc wrappers and musl sysroot
   compat/     BSD -> musl compatibility layer
-  src/        init, sbin, and the core7-cpm package-manager submodule
+  src/        init, sbin, installer helpers, and the core7-cpm submodule
   ports/      upstream OpenBSD programs built against compat/
   vendor/     fetched upstream source (not tracked)
   dist/       downloaded upstream archives (not tracked)
@@ -35,8 +35,10 @@ Usage:
   make packages                 # build packages in a temporary/local repo
   make release CPM_VERSION=7.6-3  # publish packages as a GitHub Release
   make install-packages         # install the port packages into rootfs
+  make bios-image               # build the GRUB BIOS boot payloads
   make iso                      # build a hybrid BIOS/UEFI installer ISO
-  make disk-image               # build a UEFI/GPT/ext4 raw disk image
+  make disk-image               # build a hybrid BIOS/UEFI raw disk image
+  make checksums                # write SHA256SUMS for the built images
   QEMU_INSTALLER=1 make run     # boot the OpenBSD-style package installer
   . ./env.sh
   make run
@@ -64,17 +66,32 @@ Boot image:
 Hardware installer:
 
   `make iso` creates `build/core7-installer.iso`, a hybrid BIOS/UEFI image.
-  The installer mounts its ISO payload, creates a GPT layout with an EFI
-  System Partition and a `CORE7_SYS` ext4 root partition, then writes the
-  prebuilt payloads to the selected disk. It erases the selected disk only
-  after the exact `ERASE-AND-INSTALL` confirmation. `make disk-image` creates
-  `build/core7-uefi.img` for QEMU or USB writing; verify the destination
-  device before using `dd`.
+  The installer scans `/sys/block` for whole disks, shows their size and
+  model, and refuses to touch the medium it booted from. After the exact
+  `ERASE-AND-INSTALL` confirmation it writes a GPT layout:
+
+    p1  EFI System Partition (FAT32, label CORE7_EFI)
+    p2  BIOS Boot partition
+    p3  CORE7_SYS ext4 root, sized to the rest of the disk
+
+  It writes the ESP payload, the root image, and the GRUB BIOS boot chain,
+  then mounts the new root and grows the ext4 filesystem to fill p3 with
+  `core7resize`. Both UEFI and legacy BIOS machines can boot the installed
+  disk; the ESP fallback path is `\EFI\BOOT\BOOTX64.EFI` and the shared
+  `/grub.cfg` on the FAT partition can be edited.
+
+  `make disk-image` creates `build/core7-uefi.img`, a hybrid BIOS/UEFI raw
+  image for QEMU or USB writing. Verify the destination device before using
+  `dd`.
 
   The installed kernel command line uses `core7.root=LABEL=CORE7_SYS`.
   PID 1 finds that ext4 label, moves `/proc`, `/sys`, `/dev`, `/run`, and
   `/tmp` into the persistent root, then re-executes `/init`. The installed
   root also carries `/etc/fstab` with the same label.
+
+  The initramfs carries the NVMe, virtio-blk, USB storage/UAS, and HID
+  modules needed to see a target disk. AHCI/SATA and the USB host
+  controllers are built into the kernel.
 
   `make kernel-profile` validates that the checked-in kernel is an x86_64
   bzImage with an EFI stub. Set `CORE7_KERNEL_CONFIG` to audit the complete

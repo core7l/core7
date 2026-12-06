@@ -95,4 +95,4 @@ regular files only while the upstream ramdisk layout requires symlinks.
 | `csh` | `bin/csh` | none | upstream C shell; generated `const.h`/`error.h`, BSD `glob(3)` |
 | `openbsd-installer` | `distrib/miniroot` | none | upstream `install.sub`, amd64 `install.md`, and `dot.profile` |
 | `fastfetch` | fastfetch 2.71.0 | none | static musl build; text-logo config in `files/` |
-| `core7part` | nux9 installer subsystem | Core7 naming | GPT/ESP/BIOS partition layout with dry-run mode |
+| `core7part` | nux9 installer subsystem | Core7 naming | GPT/ESP/BIOS layout; `--core7-sys-size fill` uses the whole remainder |

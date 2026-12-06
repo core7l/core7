@@ -32,7 +32,8 @@ if [ -d "$FIRMWARE_DIR" ]; then
 fi
 # These are installer payloads, not files that should be recursively embedded
 # in the installed root filesystem.
-rm -f "$STAGE/packages/core7-rootfs.ext4" "$STAGE/packages/core7-esp.fat"
+rm -f "$STAGE/packages/core7-rootfs.ext4" "$STAGE/packages/core7-esp.fat" \
+    "$STAGE/packages/core7-bios-boot.img" "$STAGE/packages/core7-bios-core.img"
 
 USED_MB=$(du -sm "$STAGE" | cut -f1)
 if [ "$USED_MB" -ge "$SIZE_MB" ]; then

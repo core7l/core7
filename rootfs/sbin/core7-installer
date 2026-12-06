@@ -6,6 +6,10 @@ SOURCE=${CORE7_INSTALL_SOURCE:-/packages}
 TARGET=${CORE7_INSTALL_TARGET:-/mnt}
 ROOTFS_IMAGE=${CORE7_ROOTFS_IMAGE:-$SOURCE/core7-rootfs.ext4}
 ESP_IMAGE=${CORE7_ESP_IMAGE:-$SOURCE/core7-esp.fat}
+BIOS_BOOT_IMAGE=${CORE7_BIOS_BOOT_IMAGE:-$SOURCE/core7-bios-boot.img}
+BIOS_CORE_IMAGE=${CORE7_BIOS_CORE_IMAGE:-$SOURCE/core7-bios-core.img}
+BIOS_MAX_SECTORS=${CORE7_BIOS_MAX_SECTORS:-2048}
+LIVE_DISK=
 
 printf '\nCore7 installer\n'
 printf 'Package source: %s\n' "$SOURCE"
@@ -29,23 +33,49 @@ install_packages()
 	fi
 }
 
-mount_installer_media()
+parent_disk()
 {
-	[ -f "$ROOTFS_IMAGE" ] && return 0
-	/bin/mkdir -p /media
-	for device in /dev/sr0 /dev/sda /dev/sdb /dev/sdc; do
-		[ -b "$device" ] || continue
-		/bin/mount -t iso9660 -o ro "$device" /media >/dev/null 2>&1 || continue
-		[ -f /media/packages/core7-rootfs.ext4 ] || {
-			/bin/umount /media >/dev/null 2>&1 || true
+	name=${1##*/}
+	sys=/sys/class/block/$name
+	[ -e "$sys" ] || return 1
+	real=$(/bin/toybox readlink -f "$sys") || return 1
+	[ -e "$sys/partition" ] && real=${real%/*}
+	printf '%s\n' "${real##*/}"
+}
+
+disk_size_mb()
+{
+	name=${1##*/}
+	sectors=$(cat "/sys/class/block/$name/size" 2>/dev/null) || return 1
+	printf '%s\n' $((sectors / 2048))
+}
+
+disk_model()
+{
+	name=${1##*/}
+	model=$(cat "/sys/class/block/$name/device/model" 2>/dev/null || true)
+	printf '%s' "$model" | tr -s ' ' | sed 's/ *$//'
+}
+
+list_disks()
+{
+	found=0
+	for sys in /sys/block/*; do
+		name=${sys##*/}
+		case "$name" in
+		loop*|ram*|sr*|fd*|md*|dm-*|zram*|nbd*)
 			continue
-		}
-		SOURCE=/media/packages
-		ROOTFS_IMAGE=$SOURCE/core7-rootfs.ext4
-		ESP_IMAGE=$SOURCE/core7-esp.fat
-		return 0
+			;;
+		esac
+		[ -f "$sys/size" ] || continue
+		sectors=$(cat "$sys/size" 2>/dev/null) || continue
+		[ "$sectors" -gt 0 ] || continue
+		[ "$name" = "$LIVE_DISK" ] && continue
+		printf '  /dev/%-10s %8s MiB  %s\n' \
+			"$name" "$((sectors / 2048))" "$(disk_model "$name")"
+		found=1
 	done
-	return 1
+	[ "$found" -eq 1 ] || printf '  (no candidate disks found)\n'
 }
 
 partition_device()
@@ -58,36 +88,143 @@ partition_device()
 	esac
 }
 
+wait_for_device()
+{
+	device=$1
+	tries=0
+	while [ ! -b "$device" ] && [ "$tries" -lt 10 ]; do
+		sleep 1
+		tries=$((tries + 1))
+	done
+	[ -b "$device" ]
+}
+
+disk_mounted()
+{
+	name=${1##*/}
+	for part in /sys/class/block/$name/*; do
+		[ -e "$part/partition" ] || continue
+		p=${part##*/}
+		if grep -q "^/dev/$p " /proc/mounts; then
+			return 0
+		fi
+	done
+	return 1
+}
+
+unmount_disk()
+{
+	name=${1##*/}
+	for part in /sys/class/block/$name/*; do
+		[ -e "$part/partition" ] || continue
+		p=${part##*/}
+		umount "/dev/$p" >/dev/null 2>&1 || true
+	done
+	umount "$1" >/dev/null 2>&1 || true
+}
+
+mount_installer_media()
+{
+	[ -f "$ROOTFS_IMAGE" ] && return 0
+
+	if [ -f /media/packages/core7-rootfs.ext4 ]; then
+		live_dev=$(sed -n 's#^\([^ ]*\) /media .*#\1#p' /proc/mounts |
+		    head -n 1)
+		[ -n "$live_dev" ] && LIVE_DISK=$(parent_disk "$live_dev")
+		SOURCE=/media/packages
+		ROOTFS_IMAGE=$SOURCE/core7-rootfs.ext4
+		ESP_IMAGE=$SOURCE/core7-esp.fat
+		BIOS_BOOT_IMAGE=$SOURCE/core7-bios-boot.img
+		BIOS_CORE_IMAGE=$SOURCE/core7-bios-core.img
+		return 0
+	fi
+
+	/bin/mkdir -p /media
+	for sys in /sys/block/*; do
+		name=${sys##*/}
+		case "$name" in
+		loop*|ram*|fd*|md*|dm-*|zram*|nbd*)
+			continue
+			;;
+		esac
+		for dev in "/dev/$name" /dev/$name*; do
+			[ -b "$dev" ] || continue
+			/bin/mount -t iso9660 -o ro "$dev" /media \
+			    >/dev/null 2>&1 || continue
+			if [ -f /media/packages/core7-rootfs.ext4 ]; then
+				SOURCE=/media/packages
+				ROOTFS_IMAGE=$SOURCE/core7-rootfs.ext4
+				ESP_IMAGE=$SOURCE/core7-esp.fat
+				BIOS_BOOT_IMAGE=$SOURCE/core7-bios-boot.img
+				BIOS_CORE_IMAGE=$SOURCE/core7-bios-core.img
+				LIVE_DISK=$(parent_disk "$dev")
+				return 0
+			fi
+			/bin/umount /media >/dev/null 2>&1 || true
+		done
+	done
+	return 1
+}
+
 install_disk()
 {
 	disk=${CORE7_INSTALL_DISK:-}
-	esp_device=
-	root_device=
 	answer=
 
-	[ -n "$disk" ] || {
-		printf 'Disk device (for example /dev/sda or /dev/nvme0n1): '
-		read -r disk || return 1
+	mount_installer_media || true
+	[ -f "$ROOTFS_IMAGE" ] || {
+		printf 'Missing persistent root image: %s\n' \
+			"$ROOTFS_IMAGE" >&2
+		return 1
 	}
+	[ -f "$ESP_IMAGE" ] || {
+		printf 'Missing EFI System Partition image: %s\n' \
+			"$ESP_IMAGE" >&2
+		return 1
+	}
+
+	if [ -z "$disk" ]; then
+		printf '\nAvailable disks:\n'
+		list_disks
+		printf '\nDisk device (for example /dev/sda or /dev/nvme0n1): '
+		read -r disk || return 1
+	fi
 	case "$disk" in
 	/dev/*) : ;;
-	*) printf 'The disk must be an absolute /dev path.\n' >&2; return 1 ;;
+	*)
+		printf 'The disk must be an absolute /dev path.\n' >&2
+		return 1
+		;;
 	esac
 	[ -b "$disk" ] || {
 		printf 'Not a block device: %s\n' "$disk" >&2
 		return 1
 	}
-	mount_installer_media || true
-	[ -f "$ROOTFS_IMAGE" ] || {
-		printf 'Missing persistent root image: %s\n' "$ROOTFS_IMAGE" >&2
+	[ -e "/sys/class/block/${disk##*/}/partition" ] && {
+		printf '%s is a partition, not a whole disk.\n' "$disk" >&2
 		return 1
 	}
-	[ -f "$ESP_IMAGE" ] || {
-		printf 'Missing EFI System Partition image: %s\n' "$ESP_IMAGE" >&2
+	if [ -n "$LIVE_DISK" ] &&
+	    [ "$(parent_disk "$disk")" = "$LIVE_DISK" ]; then
+		printf '%s is the installer medium; choose another disk.\n' \
+			"$disk" >&2
+		return 1
+	fi
+
+	disk_mb=$(disk_size_mb "$disk") || {
+		printf 'Cannot read the size of %s.\n' "$disk" >&2
+		return 1
+	}
+	[ "$disk_mb" -ge 1024 ] || {
+		printf '%s is too small (%s MiB); at least 1024 MiB is needed.\n' \
+			"$disk" "$disk_mb" >&2
 		return 1
 	}
 
-	printf '\nWARNING: this will erase the partition table on %s.\n' "$disk"
+	printf '\nTarget disk: %s (%s MiB, %s)\n' \
+		"$disk" "$disk_mb" "$(disk_model "$disk")"
+	printf 'WARNING: this will erase the partition table and all data on %s.\n' \
+		"$disk"
 	printf 'Type ERASE-AND-INSTALL to continue: '
 	read -r answer || return 1
 	[ "$answer" = ERASE-AND-INSTALL ] || {
@@ -95,17 +232,47 @@ install_disk()
 		return 1
 	}
 
-	/sbin/core7part --create-standard --esp-size 512 \
-		--core7-sys-size 512 "$disk" || return 1
-	if command -v partprobe >/dev/null 2>&1; then
-		partprobe "$disk" >/dev/null 2>&1 || true
+	if disk_mounted "$disk"; then
+		printf 'Unmounting partitions on %s...\n' "$disk"
+		unmount_disk "$disk"
 	fi
-	/bin/sleep 1
+	if disk_mounted "$disk"; then
+		printf 'A partition on %s is still mounted; refusing to continue.\n' \
+			"$disk" >&2
+		return 1
+	fi
+
+	printf 'Partitioning %s...\n' "$disk"
+	layout=$(/sbin/core7part --create-standard --esp-size 512 \
+	    --core7-sys-size fill --quiet "$disk") || {
+		printf 'Partitioning %s failed.\n' "$disk" >&2
+		return 1
+	}
+	bios_start=$(printf '%s\n' "$layout" |
+	    sed -n 's/^CORE7_PART2_START=//p')
+	root_start=$(printf '%s\n' "$layout" |
+	    sed -n 's/^CORE7_PART3_START=//p')
+	[ -n "$bios_start" ] && [ -n "$root_start" ] || {
+		printf 'The partitioner did not report the Core7 layout.\n' >&2
+		return 1
+	}
+
+	partprobe "$disk" >/dev/null 2>&1 || true
 	esp_device=$(partition_device "$disk" 1)
 	root_device=$(partition_device "$disk" 3)
-	[ -b "$esp_device" ] && [ -b "$root_device" ] || {
+	wait_for_device "$esp_device" && wait_for_device "$root_device" || {
 		printf 'Partition devices did not appear: %s %s\n' \
 			"$esp_device" "$root_device" >&2
+		return 1
+	}
+
+	root_sectors=$(cat "/sys/class/block/${root_device##*/}/size" \
+	    2>/dev/null) || root_sectors=0
+	root_bytes=$((root_sectors * 512))
+	image_bytes=$(stat -c %s "$ROOTFS_IMAGE") || image_bytes=0
+	[ "$root_bytes" -ge "$image_bytes" ] || {
+		printf '%s is too small for the root image.\n' \
+			"$root_device" >&2
 		return 1
 	}
 
@@ -113,7 +280,35 @@ install_disk()
 	/bin/dd if="$ESP_IMAGE" of="$esp_device" bs=1M || return 1
 	printf 'Writing Core7 ext4 root filesystem to %s...\n' "$root_device"
 	/bin/dd if="$ROOTFS_IMAGE" of="$root_device" bs=1M || return 1
+
+	if [ -f "$BIOS_BOOT_IMAGE" ] && [ -f "$BIOS_CORE_IMAGE" ]; then
+		printf 'Installing the BIOS boot chain at LBA %s...\n' \
+			"$bios_start"
+		/sbin/core7bios "$disk" "$bios_start" "$BIOS_BOOT_IMAGE" \
+		    "$BIOS_CORE_IMAGE" "$BIOS_MAX_SECTORS" || {
+			printf 'BIOS boot installation failed.\n' >&2
+			return 1
+		}
+	else
+		printf 'BIOS boot payloads not found; the disk will be UEFI-only.\n'
+	fi
 	/bin/sync
+
+	/bin/mkdir -p "$TARGET"
+	if ! /bin/mount "$root_device" "$TARGET"; then
+		printf 'Could not mount %s.\n' "$root_device" >&2
+		return 1
+	fi
+	if [ -x /sbin/core7resize ]; then
+		printf 'Growing the root filesystem to fill %s...\n' \
+			"$root_device"
+		/sbin/core7resize "$TARGET" || \
+			printf 'Warning: could not grow the root filesystem.\n' >&2
+	fi
+	/bin/umount "$TARGET" || \
+		printf 'Warning: could not unmount %s.\n' "$TARGET" >&2
+	/bin/sync
+
 	printf '\nInstallation complete. Remove the installer media and reboot.\n'
 	return 10
 }
