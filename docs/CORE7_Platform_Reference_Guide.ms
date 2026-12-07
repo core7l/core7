@@ -115,15 +115,15 @@ The kernel starts /init, a symlink to /sbin/keel. Keel mounts proc, sysfs, devtm
 .CODE "        +-- /etc/rc: network, firewall, SSH, Wi-Fi, NTP"
 .CODE "        +-- getty/login on console and serial line"
 
-.ne 20
+.ne 25
 .sp .2v
-\X'pdf: pdfpic docs/assets/core7-boot-path.pdf -C 6.15i 3.60i'
-.sp 3.60i
+\X'pdf: pdfpic docs/assets/reference-linux-startup.pdf -C 3.28i 5.80i'
+.sp 5.80i
 .sp .1v
 .ce 1
-\fI Figure 2. Core7 boot path from firmware to the supervised target console. Source: src/keel/keel.c, scripts/core7-grub.cfg and rootfs/etc/rc. \fR
+\fI Figure 1. Linux startup process. External reference by ScotXW, CC BY-SA 3.0; grayscale conversion for print. Source: https://commons.wikimedia.org/wiki/File:Linux_startup_process_wip.svg \fR
 .sp .35v
-The initramfs is deliberately limited to the work needed before the persistent root is available. Keel mounts the runtime filesystems, loads the storage and HID module set, validates the ext4 superblock label and pivots to CORE7_SYS. Only after that boundary does the target policy script start the ordinary services.
+The external figure gives the conventional Linux startup vocabulary. Core7's concrete implementation replaces the generic init stage with /init -> /sbin/keel: Keel mounts the runtime filesystems, loads the storage and HID module set, validates the ext4 superblock label and pivots to CORE7_SYS. rootfs/etc/rc then starts the target services and Keel supervises the console gettys.
 
 The boot boundary follows the Linux initramfs model described at https://docs.kernel.org/filesystems/ramfs-rootfs-initramfs.html and https://docs.kernel.org/admin-guide/initrd.html. The UEFI firmware hand-off is specified by the UEFI Forum at https://uefi.org/specs/UEFI/2.10/03_Boot_Manager.html.
 
@@ -133,14 +133,6 @@ Linux drivers request firmware by name and receive either the requested object o
 
 The firmware API and lookup behaviour are described by the Linux kernel documentation at https://docs.kernel.org/6.14/driver-api/firmware/introduction.html and https://www.kernel.org/doc./html/next/driver-api/firmware/request_firmware.html.
 
-.ne 18
-.sp .2v
-\X'pdf: pdfpic docs/assets/core7-firmware-lifecycle.pdf -C 6.15i 3.23i'
-.sp 3.23i
-.sp .1v
-.ce 1
-\fI Figure 3. Firmware lifecycle from a licensed host tree to a driver-visible runtime object. Source: scripts/stage-firmware.sh and scripts/mkrootfs-image.sh. \fR
-.sp .35v
 The important failure mode is intentional: a kernel module can be present while the hardware remains unusable if its named firmware object is absent. Staging therefore happens before image creation, and the image build stops when the input tree cannot be found. The signed regulatory database is treated as part of the wireless runtime contract, not as an optional decoration.
 
 .H1 "Build contract"
@@ -157,16 +149,6 @@ Boot media and the update bundle are separate outputs:
 The standard QEMU invocation is:
 .CODE "QEMU_DISK=build/core7-uefi.img \\"
 .CODE "QEMU_BIOS=/path/to/OVMF_CODE.fd scripts/run-qemu.sh"
-
-.ne 20
-.sp .2v
-\X'pdf: pdfpic docs/assets/core7-build-pipeline.pdf -C 6.15i 3.36i'
-.sp 3.36i
-.sp .1v
-.ce 1
-\fI Figure 4. Core7 build pipeline and artifact boundaries. Source: Makefile, scripts/mkinitramfs.sh, scripts/build-esp-image.sh and scripts/build-disk-image.sh. \fR
-.sp .35v
-The pipeline separates a persistent root image from the initramfs and from the EFI/disk wrappers. This matters operationally: a rootfs change does not imply that the ESP has been refreshed, and a kernel update bundle is not the same object as an installable disk image.
 
 .TS
 nowarn box tab(|) ;
@@ -192,7 +174,7 @@ The upstream architecture is reproduced below as a technical reference figure. I
 .sp 4.08i
 .sp .1v
 .ce 1
-\fI Figure 1. wpa_supplicant architecture and driver boundary. Source: https://www.w1.fi/wpa_supplicant/devel/ \fR
+\fI Figure 2. wpa_supplicant architecture and driver boundary. Official project documentation. Source: https://www.w1.fi/wpa_supplicant/devel/ \fR
 .sp .35v
 The figure is included to make the integration boundary explicit: Core7 does not implement WPA state machines itself; it configures and supervises the upstream supplicant, while the kernel supplies the device driver and nl80211 interface.
 
@@ -231,6 +213,16 @@ Dropbear starts from /etc/rc, creates an Ed25519 host key when necessary and aut
 
 OpenSSL provides the TLS implementation used by curl and the HTTPS-capable package and update paths. The CA bundle is installed at /etc/ssl/certs/ca-certificates.crt. curl validates the peer certificate against its CA store and rejects a transfer when the certificate chain or hostname does not validate. Core7 does not use --insecure as a normal operating mode. Reference documentation is available at https://docs.openssl.org/, https://curl.se/docs/sslcerts.html and https://everything.curl.dev/usingcurl/tls/verify.html.
 
+.ne 23
+.sp .2v
+\X'pdf: pdfpic docs/assets/reference-tls-handshake.pdf -C 5.35i 5.00i'
+.sp 5.00i
+.sp .1v
+.ce 1
+\fI Figure 3. Full TLS 1.2 handshake. External reference by Fleshgrinder, public domain; grayscale conversion for print. Source: https://commons.wikimedia.org/wiki/File:Full_TLS_1.2_Handshake.svg \fR
+.sp .35v
+Core7's curl, CPM and update paths sit on the client side of this exchange. Certificate verification still depends on the CA bundle and hostname checks described in the surrounding text; the figure is protocol reference, not a claim that Core7 implements TLS itself.
+
 CPM reads the first repository URL from /etc/cpm/repositories:
 .CODE "cpm update"
 .CODE "cpm install package-name"
@@ -238,15 +230,15 @@ The repository transport is HTTPS. Transport protection and package authenticity
 
 nftables is loaded from /etc/nftables.conf during /etc/rc. The kernel side uses netfilter tables and connection tracking, while the user side supplies nft and its libmnl/libnftnl dependencies. CORE7_FIREWALL=0 skips the boot-time load for controlled diagnostics. The syntax and ruleset model are documented at https://wiki.nftables.org/wiki-nftables/index.php/Main_Page.
 
-.ne 20
+.ne 12
 .sp .2v
-\X'pdf: pdfpic docs/assets/core7-runtime-control-plane.pdf -C 6.15i 3.49i'
-.sp 3.49i
+\X'pdf: pdfpic docs/assets/reference-netfilter-packet-flow.pdf -C 6.15i 1.96i'
+.sp 1.96i
 .sp .1v
 .ce 1
-\fI Figure 5. Core7 runtime control plane: network, security and kernel policy branches launched by /etc/rc. Source: rootfs/etc/rc and the corresponding rootfs configuration files. \fR
+\fI Figure 4. Netfilter packet-flow reference. External reference by Jan Engelhardt, CC BY-SA 3.0; grayscale conversion for print. Source: https://commons.wikimedia.org/wiki/File:Netfilter-packet-flow.svg \fR
 .sp .35v
-The control plane is intentionally small. Each branch has an explicit enable switch and a visible configuration file: Wi-Fi and DHCP are separate from time synchronization, Dropbear uses the normal account database, nftables consumes a checked-in ruleset, and ping permission is set through the kernel sysctl rather than a privileged executable.
+Core7 loads its nftables ruleset from /etc/rc; the packet path itself remains the Linux Netfilter path shown here. The checked-in policy, not a custom Core7 packet engine, defines the target firewall behaviour.
 
 .H1 "Kernel and ESP updates"
 make update-bundle creates a tar archive containing vmlinuz, initramfs.img.gz and the matching lib/modules release tree. On a running target, core7-update accepts a local bundle, an HTTPS bundle URL, or a kernel plus a separate initramfs:
@@ -267,17 +259,7 @@ Rollback preparation | Existing ESP kernel and initramfs copied to .bak files
 Live system copy | New kernel also written to /boot/vmlinuz
 .TE
 
-Keep a known-good kernel and update bundle before changing the installed ESP. The updater is intentionally conservative about disk selection.
-
-.ne 20
-.sp .2v
-\X'pdf: pdfpic docs/assets/core7-update-lifecycle.pdf -C 6.15i 3.36i'
-.sp 3.36i
-.sp .1v
-.ce 1
-\fI Figure 6. Kernel and ESP update lifecycle. Source: rootfs/sbin/core7-update and Makefile target update-bundle. \fR
-.sp .35v
-The update tool accepts either a local artifact or a remote URL, but the write path is the same: unpack to a temporary directory, install matching modules, identify the Core7 ESP by its vfat content, retain backups, write the new payload and synchronize the live kernel copy. It does not choose a disk merely because it is the first block device returned by a glob.
+Keep a known-good kernel and update bundle before changing the installed ESP. The updater is intentionally conservative about disk selection. It accepts either a local artifact or a remote URL, but the write path is the same: unpack to a temporary directory, install matching modules, identify the Core7 ESP by its vfat content, retain backups, write the new payload and synchronize the live kernel copy. It does not choose a disk merely because it is the first block device returned by a glob.
 
 .H1 "Verification and release"
 The repository verification completed with make check. The complete image path completed with make rootfs-image and produced build/core7-rootfs.ext4. Those checks establish that the source, target ports, kernel profile and image assembly work together. They do not claim physical support for every possible wireless, graphics or audio chipset.
@@ -294,19 +276,11 @@ QEMU boot | Kernel, initramfs, Keel and root pivot are usable in the emulated pa
 Physical boot | Actual UEFI/BIOS, storage, display, wireless, audio and resume behaviour
 .TE
 
-Before a physical release, build the final kernel and image from one revision, record the checksum, boot spare media in UEFI and, where required, legacy BIOS mode, then verify keyboard input, root detection, display output, storage read/write, Wi-Fi association, DHCP and DNS, SSH login, HTTPS certificate validation, firewall loading, SNTP, audio and reboot. Keep the previous kernel and a rollback bundle available.
-
-.ne 18
-.sp .2v
-\X'pdf: pdfpic docs/assets/core7-release-verification.pdf -C 6.15i 3.35i'
-.sp 3.35i
-.sp .1v
-.ce 1
-\fI Figure 7. Release verification ladder from repository checks to physical hardware evidence. Source: Makefile target check and the release procedure in this guide. \fR
-.sp .35v
-No single green check proves hardware coverage. `make check` validates source and build contracts; image inspection validates installation contents; QEMU validates the emulated boot path; physical testing is still required for the machine-specific firmware, display, storage, wireless, audio and resume behaviours.
+Before a physical release, build the final kernel and image from one revision, record the checksum, boot spare media in UEFI and, where required, legacy BIOS mode, then verify keyboard input, root detection, display output, storage read/write, Wi-Fi association, DHCP and DNS, SSH login, HTTPS certificate validation, firewall loading, SNTP, audio and reboot. Keep the previous kernel and a rollback bundle available. No single green check proves hardware coverage: make check validates source and build contracts; image inspection validates installation contents; QEMU validates the emulated boot path; physical testing is still required for machine-specific firmware, display, storage, wireless, audio and resume behaviour.
 
 .H1 "Upstream references"
 The Linux firmware API and firmware lookup model are documented at https://docs.kernel.org/6.14/driver-api/firmware/introduction.html. Initramfs and early userspace are described at https://docs.kernel.org/filesystems/ramfs-rootfs-initramfs.html and https://docs.kernel.org/admin-guide/initrd.html. The UEFI boot manager model is specified at https://uefi.org/specs/UEFI/2.10/03_Boot_Manager.html. Kernel module build and installation conventions are documented at https://docs.kernel.org/kbuild/modules.html. The Linux IP sysctl reference, including ping_group_range, is at https://docs.kernel.org/networking/ip-sysctl.html. The wireless client and nl80211 model are documented by wpa_supplicant at https://www.w1.fi/wpa_supplicant/ and https://www.w1.fi/wpa_supplicant/devel/. TLS and CA verification behaviour is documented by OpenSSL at https://docs.openssl.org/ and curl at https://curl.se/docs/sslcerts.html. Netfilter's nftables reference is at https://wiki.nftables.org/wiki-nftables/index.php/Main_Page. Dropbear is maintained at https://dropbear.nl/mirror/dropbear.html and Toybox's build and installation model is described at https://landley.net/toybox/quick.html.
+
+The external figures are credited separately. The Linux startup process is by ScotXW under CC BY-SA 3.0 at https://commons.wikimedia.org/wiki/File:Linux_startup_process_wip.svg. The TLS 1.2 handshake is by Fleshgrinder and is public domain at https://commons.wikimedia.org/wiki/File:Full_TLS_1.2_Handshake.svg. The Netfilter packet-flow diagram is by Jan Engelhardt under CC BY-SA 3.0 at https://commons.wikimedia.org/wiki/File:Netfilter-packet-flow.svg. The wpa_supplicant architecture figure is from the project's own developer documentation at https://www.w1.fi/wpa_supplicant/devel/. These figures are reproduced in grayscale for print; Core7-specific interpretation is kept in the surrounding text.
 
 The repository files remain the source of truth for Core7-specific behaviour: Makefile, kernel/configs, scripts/stage-firmware.sh, scripts/mkrootfs-image.sh, rootfs/etc/rc, rootfs/etc/nftables.conf, rootfs/etc/wpa_supplicant.conf, rootfs/sbin/core7wifi and rootfs/sbin/core7-update.
