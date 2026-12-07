@@ -9,7 +9,7 @@
 .nh
 .ad l
 .ds REVISION 2026-12-07
-.ds BLUE blue
+.ds BLUE black
 .PH "'Core7 Platform Reference''Engineering Documentation'"
 .PF "'Core7 Platform Reference''Revision \*[REVISION]''Page %'"
 .de H1
