@@ -129,7 +129,6 @@ Appendix|C|Glossary
 This table is the reading order for the manual. The repository is the
 authoritative source for implementation details; this document explains
 how those details fit together and how to operate the resulting image.
-.bp
 
 .H1 "Preface"
 .H2 "Intended audience"
@@ -168,7 +167,6 @@ Note:|A condition that can change the result of a procedure
 .NOTE "Commands that write a disk or replace an installed system are
 marked clearly. Confirm the target device before using them."
 
-.bp
 .H1 "Part I — System overview"
 .H1 "1. Introduction"
 .H2 "1.1. Synopsis"
@@ -251,6 +249,19 @@ failure.
 CORE7_FIRMWARE_SOURCE=/path/to/licensed/firmware make iso
 make disk-image
 make update-bundle"
+
+.H3 "2.2.1. Reproducible build record"
+Before a release build, record the Git revision, host distribution,
+compiler version, kernel configuration source, firmware directory
+identity, and exact make target. A short manifest beside the image is
+enough, provided it can be matched to the checksum and source revision.
+Run a clean build when comparing releases. If cached objects are used,
+record that fact because compiler, firmware, generated configuration, and
+file ordering can all change the image.
+
+.CODE "git rev-parse HEAD
+make check
+sha256sum core7.iso"
 
 .H2 "2.3. Build artifacts"
 .TS
@@ -346,7 +357,22 @@ command line, storage label, and the last visible Keel message. If the
 system reaches the root shell but networking is absent, continue with
 Chapter 5 rather than treating boot success as network readiness.
 
-.bp
+.TS
+box tab(|) allbox;
+l l l.
+Symptom|Likely boundary|First check
+_
+No EFI entry|Firmware or ESP|UEFI mode, ESP filesystem, loader path
+Kernel stops early|Kernel or initramfs|Command line, initrd, Keel log
+Root label not found|Storage or filesystem|Controller, ext4 label, device
+Root mounted, no prompt|Runtime init|/etc/rc, getty, account files
+Device absent|Driver or firmware|modprobe, dmesg, /lib/firmware
+.TE
+
+Keep the first failing boundary in the incident note. Reinstalling before
+identifying that boundary destroys useful evidence and can turn a driver
+or firmware problem into an apparently unrelated installation problem.
+
 .H1 "Part II — Operations"
 .H1 "4. System administration"
 .H2 "4.1. Synopsis"
@@ -395,6 +421,23 @@ from the kernel module and must be staged under the directory expected by
 the driver. For a failed device, compare the module list, firmware path,
 and kernel log; installing a userspace command cannot repair a missing
 firmware blob.
+
+.H3 "4.4.1. First-boot review"
+Treat the first boot as provisioning, not as a production state. Check the
+clock, hostname, account state, mounted filesystems, firmware directory,
+network interface names, and available storage before enabling remote
+access. Save the output with the machine record.
+
+.CODE "uname -a
+mount
+cat /etc/passwd
+cat /etc/shadow
+ip link
+ls /lib/firmware"
+
+Do not copy a populated shadow file or SSH host key from one machine to
+another. Those files identify the installed machine and must be created
+or rotated during provisioning.
 
 .H1 "5. Network configuration"
 .H2 "5.1. Synopsis"
@@ -474,6 +517,25 @@ review.
 .CODE "sntp -S pool.ntp.org
 date"
 
+.H3 "5.5.1. Network fault isolation"
+.TS
+box tab(|) allbox;
+l l l.
+Test|Pass result|Next boundary
+_
+ip link|Interface is present and UP|Driver and firmware
+ip addr|Address or DHCP lease exists|DHCP and link
+ip route|Default route exists|Routing
+ping gateway|Local path works|Gateway and VLAN
+ping address|Internet path works|DNS only if this passes
+getent hosts host|Name resolves|Resolver configuration
+curl https://host|TLS validates|Clock, CA bundle, client
+.TE
+
+Run these tests in order. A failed later test should not lead to changes
+in an earlier layer that already passed. This ordering makes support
+reports comparable between wired and wireless machines.
+
 .H1 "6. Security and trust"
 .H2 "6.1. Synopsis"
 Security in Core7 is a chain of independent controls: account state,
@@ -537,6 +599,14 @@ boot, restrict the listening interface, and use public-key authentication
 where possible. Do not expose an SSH service before the account, firewall,
 time, and logging policies have been checked.
 
+.H3 "6.5.1. Security review before exposure"
+Before connecting the machine to an untrusted network, verify that root
+password login is disabled or restricted as intended, the operator
+account has a unique credential, the host key is newly generated, the
+firewall rules are loaded, and the clock is correct. Test one permitted
+connection and one denied connection from a separate host. Record the
+listening address and port; “SSH is installed” is not a security result.
+
 .H1 "7. Updating the installed system"
 .H2 "7.1. Synopsis"
 The target-side update tool replaces the kernel and initramfs on the ESP
@@ -579,7 +649,13 @@ the root filesystem is inconsistent, boot a recovery environment and
 restore from the verified image rather than editing a partially updated
 system in place.
 
-.bp
+.H3 "7.4.1. Update transaction record"
+For each update, record the old version, new version, bundle checksum,
+target disk, ESP path, verification result, reboot time, and observed boot
+result. An update is complete only after the machine has booted the new
+pair and the operator has checked console, storage, network, and rollback.
+If any check is missing, leave the machine marked pending.
+
 .H1 "Part III — Release engineering"
 .H1 "8. Kernel and release engineering"
 .H2 "8.1. Synopsis"
@@ -625,7 +701,14 @@ source and license, build host identity, test hardware, test commands,
 known limitations, and rollback procedure. If a feature is compiled but
 not tested, describe it as enabled rather than supported.
 
-.bp
+.H3 "8.4.1. Review questions"
+The release owner should answer five questions without opening an
+undocumented terminal session: what source produced the image; what
+firmware was included; which devices were actually tested; how the
+installed system is updated; and how the previous boot pair is restored.
+If an answer depends on an uncommitted local file, the release is not
+reproducible yet.
+
 .H1 "Appendix A — Repository source map"
 .TS
 box tab(|) allbox;
@@ -695,6 +778,5 @@ synchronisation request.
 .TERM "UEFI"
 The firmware interface used by the Core7 boot path on x86_64 systems.
 
-.bp
 .ce 1
 \fBEnd of Core7 Platform Reference Manual\fR
