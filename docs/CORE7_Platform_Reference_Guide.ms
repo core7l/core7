@@ -778,5 +778,8 @@ synchronisation request.
 .TERM "UEFI"
 The firmware interface used by the Core7 boot path on x86_64 systems.
 
+.so docs/CORE7_Implementation_Reference_1.ms
+.so docs/CORE7_Implementation_Reference_2.ms
+
 .ce 1
 \fBEnd of Core7 Platform Reference Manual\fR
