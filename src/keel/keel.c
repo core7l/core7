@@ -1,3 +1,10 @@
+/*
+ * Keel - the Core7 init system.
+ *
+ * Keel runs as PID 1 from the initramfs, mounts the pseudo filesystems, loads
+ * the storage modules needed to find CORE7_SYS, pivots into the persistent
+ * root, and then supervises the service script and console gettys.
+ */
 #include <errno.h>
 #include <dirent.h>
 #include <fcntl.h>
@@ -301,15 +308,15 @@ pivot_to_root(void)
 	if (!cmdline_value("core7.root=", spec, sizeof(spec)))
 		return 0;
 	if (find_root_device(spec, device, sizeof(device)) < 0) {
-		fprintf(stderr, "core7: persistent root %s was not found\n", spec);
+		fprintf(stderr, "keel: persistent root %s was not found\n", spec);
 		return -1;
 	}
 	if (mkdir("/newroot", 0755) < 0 && errno != EEXIST) {
-		perror("core7: /newroot");
+		perror("keel: /newroot");
 		return -1;
 	}
 	if (mount(device, "/newroot", "ext4", 0, NULL) < 0) {
-		perror("core7: mount persistent root");
+		perror("keel: mount persistent root");
 		return -1;
 	}
 	for (i = 0; i < sizeof(mounts) / sizeof(mounts[0]); i++) {
@@ -322,7 +329,7 @@ pivot_to_root(void)
 			perror(target);
 	}
 	if (chdir("/newroot") < 0 || chroot(".") < 0) {
-		perror("core7: chroot persistent root");
+		perror("keel: chroot persistent root");
 		return -1;
 	}
 	(void)setenv("CORE7_PIVOTED", "1", 1);
@@ -330,7 +337,7 @@ pivot_to_root(void)
 		char *argv[] = { "/init", NULL };
 		execv(argv[0], argv);
 	}
-	perror("core7: /init after root pivot");
+	perror("keel: /init after root pivot");
 	return -1;
 }
 
@@ -344,7 +351,7 @@ run_installer(void)
 		return 0;
 	pid = spawn("/bin/sh", argv);
 	if (pid < 0) {
-		perror("core7: installer");
+		perror("keel: installer");
 		return -1;
 	}
 	return wait_for(pid);
@@ -360,9 +367,26 @@ run_rc(void)
 		return;
 	pid = spawn("/bin/sh", argv);
 	if (pid < 0)
-		perror("core7: /etc/rc");
+		perror("keel: /etc/rc");
 	else
 		(void)wait_for(pid);
+}
+
+static pid_t
+spawn_raw(const char *path, char *const argv[])
+{
+	pid_t pid;
+
+	pid = fork();
+	if (pid < 0)
+		return -1;
+	if (pid == 0) {
+		(void)setsid();
+		execv(path, argv);
+		perror(path);
+		_exit(127);
+	}
+	return pid;
 }
 
 static void
@@ -374,13 +398,59 @@ supervise_shell(void)
 	for (;;) {
 		pid = spawn("/bin/sh", argv);
 		if (pid < 0) {
-			perror("core7: fork");
+			perror("keel: fork");
 			sleep(1);
 			continue;
 		}
 		(void)wait_for(pid);
 		if (child_event)
 			reap_children();
+	}
+}
+
+static pid_t
+spawn_getty(const char *tty, const char *baud, const char *term)
+{
+	char *argv[] = {
+		"/bin/getty", "-L", (char *)baud, (char *)tty, (char *)term, NULL
+	};
+
+	return spawn_raw("/bin/getty", argv);
+}
+
+static void
+supervise_getty(void)
+{
+	pid_t tty1_pid = -1;
+	pid_t ttyS0_pid = -1;
+	int has_tty1 = access("/dev/tty1", R_OK | W_OK) == 0;
+	int has_ttyS0 = access("/dev/ttyS0", R_OK | W_OK) == 0;
+
+	if (!has_tty1 && !has_ttyS0) {
+		supervise_shell();
+		return;
+	}
+
+	for (;;) {
+		int status;
+		pid_t exited;
+
+		if (has_tty1 && tty1_pid <= 0)
+			tty1_pid = spawn_getty("tty1", "38400", "linux");
+		if (has_ttyS0 && ttyS0_pid <= 0)
+			ttyS0_pid = spawn_getty("ttyS0", "115200", "vt100");
+
+		exited = waitpid(-1, &status, 0);
+		if (exited < 0) {
+			if (errno == EINTR)
+				continue;
+			sleep(1);
+			continue;
+		}
+		if (exited == tty1_pid)
+			tty1_pid = -1;
+		else if (exited == ttyS0_pid)
+			ttyS0_pid = -1;
 	}
 }
 
@@ -402,14 +472,14 @@ main(void)
 		load_boot_modules();
 	}
 	if (!pivoted && pivot_to_root() < 0 && cmdline_has("core7.root="))
-		fprintf(stderr, "core7: continuing in installer/rescue environment\n");
+		fprintf(stderr, "keel: continuing in installer/rescue environment\n");
 	(void)sethostname("core7", 5);
 	(void)setenv("PATH", "/bin:/sbin:/usr/bin:/usr/sbin", 1);
 	(void)setenv("HOME", "/root", 1);
 	(void)setenv("TERM", "vt100", 1);
 
 	if (access("/bin/sh", X_OK) != 0) {
-		fprintf(stderr, "core7: /bin/sh is unavailable; powering off\n");
+		fprintf(stderr, "keel: /bin/sh is unavailable; powering off\n");
 		poweroff();
 	}
 
@@ -427,6 +497,10 @@ main(void)
 	}
 
 	run_rc();
-	supervise_shell();
+	if (!cmdline_has("core7.autologin=1") &&
+	    access("/bin/getty", X_OK) == 0)
+		supervise_getty();
+	else
+		supervise_shell();
 	return 0;
 }

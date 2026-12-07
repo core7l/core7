@@ -6,11 +6,12 @@ HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 OS_ROOT=$(CDPATH= cd -- "$HERE/.." && pwd)
 ROOTFS=${ROOTFS:-"$OS_ROOT/rootfs"}
 OUT=${1:-"$OS_ROOT/build/core7-rootfs.ext4"}
-SIZE_MB=${CORE7_ROOTFS_SIZE_MB:-480}
+SIZE_MB=${CORE7_ROOTFS_SIZE_MB:-768}
 FIRMWARE_DIR=${CORE7_FIRMWARE_DIR:-"$OS_ROOT/firmware/staged"}
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/core7-rootfs.XXXXXX")
 TEMP="$OUT.tmp.$$"
-trap 'rm -rf "$STAGE" "$TEMP"' EXIT HUP INT TERM
+TAR="$OUT.tmp.$$.tar"
+trap 'rm -rf "$STAGE" "$TEMP" "$TAR"' EXIT HUP INT TERM
 
 [ -d "$ROOTFS" ] || {
 	printf 'mkrootfs-image: missing rootfs at %s\n' "$ROOTFS" >&2
@@ -35,6 +36,14 @@ fi
 rm -f "$STAGE/packages/core7-rootfs.ext4" "$STAGE/packages/core7-esp.fat" \
     "$STAGE/packages/core7-bios-boot.img" "$STAGE/packages/core7-bios-core.img"
 
+# The image is built by an unprivileged user, so copying the staging tree with
+# cp -a would leave every path owned by the build account.  Installed files
+# must belong to root: a user-owned /etc/passwd is a security bug, and the
+# setuid toybox multicall only works when it is owned by root rather than uid
+# 1000.  Feed mkfs.ext4 a tar stream whose owner/group are forced to 0; the
+# tarball input preserves modes, symlinks and the setuid bits without needing
+# fakeroot or root privileges on the build host.
+
 USED_MB=$(du -sm "$STAGE" | cut -f1)
 if [ "$USED_MB" -ge "$SIZE_MB" ]; then
 	printf 'mkrootfs-image: rootfs uses %s MiB, image is %s MiB\n' \
@@ -43,8 +52,9 @@ if [ "$USED_MB" -ge "$SIZE_MB" ]; then
 	exit 1
 fi
 
+tar --owner=0 --group=0 --numeric-owner -C "$STAGE" -cf "$TAR" .
 truncate -s "${SIZE_MB}M" "$TEMP"
-mkfs.ext4 -F -L CORE7_SYS -m 0 -d "$STAGE" "$TEMP" >/dev/null
+mkfs.ext4 -F -q -L CORE7_SYS -m 0 -d "$TAR" "$TEMP"
 mv -f "$TEMP" "$OUT"
 printf 'mkrootfs-image: wrote %s (%s MiB, label CORE7_SYS)\n' \
 	"$OUT" "$SIZE_MB"

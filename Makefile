@@ -4,11 +4,14 @@ OS_ROOT := $(CURDIR)
 CC := $(OS_ROOT)/toolchain/scripts/core7-cc
 CFLAGS ?= -O2 -Wall -Wextra
 INITRAMFS := $(OS_ROOT)/build/initramfs.img.gz
+LINUX_VERSION ?= 6.6.21
+UPDATE_BUNDLE := $(OS_ROOT)/build/core7-update.tar.gz
 PORTS := $(notdir $(patsubst %/Makefile,%,$(wildcard $(OS_ROOT)/ports/*/Makefile)))
 
 .PHONY: all check compat ports cpm packages release install-cpm \
-	install-packages init shell installer rootfs-image initramfs esp-image \
-	bios-image core7resize core7bios install-media disk-image iso checksums \
+	install-packages init shell installer base-ports firmware rootfs-image \
+	initramfs esp-image update-bundle \
+	bios-image core7resize core7bios core7user install-media disk-image iso checksums \
 	kernel kernel-profile runtimes \
 	libffi pcre2 zlib glib wayland \
 	desktop-runtime desktop-check run clean
@@ -47,12 +50,16 @@ install-packages: packages install-cpm
 check: compat
 	$(OS_ROOT)/toolchain/build-toolchain.sh --check
 	@sh -n $(OS_ROOT)/rootfs/sbin/core7-installer \
+		$(OS_ROOT)/rootfs/sbin/core7-update \
+		$(OS_ROOT)/rootfs/sbin/core7wifi \
+		$(OS_ROOT)/rootfs/etc/rc \
 		$(OS_ROOT)/scripts/*.sh
 	$(MAKE) -C $(OS_ROOT)/compat check
 	$(MAKE) -C $(OS_ROOT)/src/pkg check
 	$(MAKE) -C $(OS_ROOT)/src/modutils check CORE7_CC=$(CC)
 	$(MAKE) -C $(OS_ROOT)/src/core7resize check CORE7_CC=$(CC)
 	$(MAKE) -C $(OS_ROOT)/src/core7bios check CORE7_CC=$(CC)
+	$(MAKE) -C $(OS_ROOT)/src/core7user check CORE7_CC=$(CC)
 	@for p in $(PORTS); do \
 		if $(MAKE) -s -C $(OS_ROOT)/ports/$$p source >/dev/null 2>&1; then \
 			$(MAKE) -C $(OS_ROOT)/ports/$$p check || exit 1; \
@@ -86,6 +93,9 @@ core7resize:
 core7bios:
 	$(MAKE) -C $(OS_ROOT)/src/core7bios CORE7_CC=$(CC)
 
+core7user:
+	$(MAKE) -C $(OS_ROOT)/src/core7user CORE7_CC=$(CC)
+
 runtimes:
 	$(OS_ROOT)/toolchain/build-runtimes.sh
 
@@ -112,15 +122,21 @@ desktop-check: desktop-runtime
 
 init: $(OS_ROOT)/rootfs/init
 
-$(OS_ROOT)/rootfs/init: $(OS_ROOT)/src/init/init.c
+$(OS_ROOT)/rootfs/sbin/keel: $(OS_ROOT)/src/keel/keel.c
+	@mkdir -p $(dir $@)
 	$(CC) -static $(CFLAGS) $< -o $@
 	chmod 0755 $@
+
+# The kernel's rdinit/init convention requires /init; Keel is the init system
+# and lives in /sbin so it can be invoked and identified by name.
+$(OS_ROOT)/rootfs/init: $(OS_ROOT)/rootfs/sbin/keel
+	ln -sfn sbin/keel $@
 
 shell: compat
 	$(MAKE) -C $(OS_ROOT)/ports/ksh install DESTDIR=$(OS_ROOT)/rootfs
 	$(MAKE) -C $(OS_ROOT)/ports/csh install DESTDIR=$(OS_ROOT)/rootfs
 
-installer: shell modutils core7resize core7bios
+installer: shell modutils core7resize core7bios core7user
 	$(MAKE) -C $(OS_ROOT)/ports/toybox install \
 		DESTDIR=$(OS_ROOT)/rootfs
 	$(MAKE) -C $(OS_ROOT)/ports/core7part install \
@@ -135,8 +151,18 @@ installer: shell modutils core7resize core7bios
 		DESTDIR=$(OS_ROOT)/rootfs
 	$(MAKE) -C $(OS_ROOT)/src/core7bios install CORE7_CC=$(CC) \
 		DESTDIR=$(OS_ROOT)/rootfs
+	$(MAKE) -C $(OS_ROOT)/src/core7user install CORE7_CC=$(CC) \
+		DESTDIR=$(OS_ROOT)/rootfs
 
-rootfs-image: init shell install-cpm installer desktop-runtime kernel
+base-ports:
+	@for p in iw wpa_supplicant openssl curl dropbear nftables alsa-utils; do \
+		$(MAKE) -C $(OS_ROOT)/ports/$$p install DESTDIR=$(OS_ROOT)/rootfs || exit 1; \
+	done
+
+firmware:
+	$(OS_ROOT)/scripts/stage-firmware.sh
+
+rootfs-image: init shell install-cpm installer base-ports firmware desktop-runtime kernel
 	$(OS_ROOT)/scripts/mkrootfs-image.sh $(OS_ROOT)/build/core7-rootfs.ext4
 	install -d $(OS_ROOT)/rootfs/packages
 	install -m 0644 $(OS_ROOT)/build/core7-rootfs.ext4 \
@@ -144,6 +170,18 @@ rootfs-image: init shell install-cpm installer desktop-runtime kernel
 
 initramfs: rootfs-image
 	$(OS_ROOT)/scripts/mkinitramfs.sh $(INITRAMFS)
+
+update-bundle: kernel initramfs
+	rm -rf $(OS_ROOT)/build/update-bundle
+	install -d $(OS_ROOT)/build/update-bundle/lib/modules
+	install -m 0644 $(OS_ROOT)/boot/vmlinuz \
+		$(OS_ROOT)/build/update-bundle/vmlinuz
+	install -m 0644 $(INITRAMFS) \
+		$(OS_ROOT)/build/update-bundle/initramfs.img.gz
+	cp -a $(OS_ROOT)/rootfs/lib/modules/$(LINUX_VERSION) \
+		$(OS_ROOT)/build/update-bundle/lib/modules/
+	tar -C $(OS_ROOT)/build/update-bundle -czf $(UPDATE_BUNDLE) .
+	@printf 'update-bundle: wrote %s\n' $(UPDATE_BUNDLE)
 
 bios-image:
 	$(OS_ROOT)/scripts/build-bios-image.sh
@@ -180,4 +218,4 @@ endif
 
 clean:
 	find $(OS_ROOT)/build -mindepth 1 ! -name '.gitkeep' -delete
-	rm -f $(OS_ROOT)/rootfs/init
+	rm -f $(OS_ROOT)/rootfs/init $(OS_ROOT)/rootfs/sbin/keel

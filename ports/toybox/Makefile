@@ -45,12 +45,14 @@ check: all
 
 install: all
 	install -d $(DESTDIR)/bin $(DESTDIR)/sbin
-	install -m 0755 $(MASTERDIR)/toybox $(DESTDIR)/bin/toybox
+	install -m 4755 $(MASTERDIR)/toybox $(DESTDIR)/bin/toybox
 	@for name in cp dd df dhcp dmesg fdisk find grep ifconfig ls mount mv \
 		partprobe rm route sed stat tar timeout umount \
 		uname poweroff reboot halt ps free date uptime top \
-		login su killall mktemp chmod chown chgrp du cpio clear od \
+		login su getty passwd useradd userdel groupadd chroot killall mktemp chmod chown chgrp du cpio clear od \
 		md5sum sha1sum base64 netstat ping wget nc gunzip zcat \
+		head tail cut sort uniq wc tee xargs sha256sum sha512sum \
+		cmp basename dirname which \
 		insmod lsmod readlink realpath ping6 sysctl sntp; do \
 		ln -sf toybox $(DESTDIR)/bin/$$name 2>/dev/null || \
 		ln -sf ../bin/toybox $(DESTDIR)/sbin/$$name; \

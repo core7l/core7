@@ -9,7 +9,7 @@ for command in CP DD DF DMESG DHCP FDISK FIND GREP IFCONFIG LS MOUNT MV PARTPROB
 done
 # System administration and inspection applets exposed by the base image.
 # halt, poweroff and nc are OLDTOY aliases and have no separate config symbol.
-for command in UNAME POWEROFF REBOOT HALT PS FREE DATE UPTIME TOP LOGIN SU KILLALL MKTEMP CHMOD CHOWN CHGRP DU CPIO CLEAR OD MD5SUM SHA1SUM BASE64 NETSTAT PING WGET NC GUNZIP ZCAT; do
+for command in UNAME POWEROFF REBOOT HALT PS FREE DATE UPTIME TOP LOGIN SU GETTY PASSWD USERADD USERDEL GROUPADD KILLALL MKTEMP CHMOD CHOWN CHGRP DU CPIO CLEAR OD MD5SUM SHA1SUM BASE64 NETSTAT PING WGET NC GUNZIP ZCAT; do
 	sed -i "s/^# CONFIG_$command is not set/CONFIG_$command=y/" .config
 done
 # These optional tools include Linux UAPI headers that are deliberately not

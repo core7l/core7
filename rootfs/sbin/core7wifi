@@ -1,0 +1,151 @@
+#!/bin/sh
+# core7wifi -- small front-end for iw(8), wpa_supplicant(8) and wpa_cli(8).
+set -eu
+
+CONF=${CORE7_WPA_CONF:-/etc/wpa_supplicant.conf}
+CTRL=${CORE7_WPA_CTRL:-/run/wpa_supplicant}
+
+usage()
+{
+	cat <<'EOF'
+usage: core7wifi <command>
+
+  list                 list wireless interfaces
+  scan                 scan for access points
+  status               show association and address state
+  connect SSID [PASS]  add a network block, (re)start the supplicant and DHCP
+  restart              restart the supplicant and DHCP
+  disconnect           stop the supplicant
+EOF
+	exit 2
+}
+
+find_iface()
+{
+	for dev in /sys/class/net/*; do
+		iface=${dev##*/}
+		if [ -d "$dev/wireless" ] || [ -d "$dev/phy80211" ]; then
+			printf '%s\n' "$iface"
+			return 0
+		fi
+	done
+	return 1
+}
+
+require()
+{
+	command -v "$1" >/dev/null 2>&1 || {
+		printf 'core7wifi: %s is not available\n' "$1" >&2
+		exit 1
+	}
+}
+
+start()
+{
+	iface=$1
+	require wpa_supplicant
+	[ -f "$CONF" ] || {
+		printf 'core7wifi: missing %s\n' "$CONF" >&2
+		exit 1
+	}
+	mkdir -p "$CTRL"
+	ifconfig "$iface" up 2>/dev/null || true
+	if command -v killall >/dev/null 2>&1; then
+		killall wpa_supplicant 2>/dev/null || true
+	fi
+	sleep 1
+	wpa_supplicant -B -D nl80211 -i "$iface" -c "$CONF" >/dev/null 2>&1 || {
+		printf 'core7wifi: wpa_supplicant failed to start on %s\n' \
+		    "$iface" >&2
+		exit 1
+	}
+	if command -v iw >/dev/null 2>&1; then
+		i=0
+		while [ "$i" -lt 30 ]; do
+			iw dev "$iface" link 2>/dev/null |
+			    grep -q '^Connected to' && break
+			sleep 1
+			i=$((i + 1))
+		done
+	fi
+	if command -v dhcp >/dev/null 2>&1; then
+		dhcp -f -i "$iface" >/dev/null 2>&1 || true
+	fi
+}
+
+cmd=${1:-}
+[ -n "$cmd" ] || usage
+shift || true
+
+case "$cmd" in
+list)
+	for dev in /sys/class/net/*; do
+		iface=${dev##*/}
+		if [ -d "$dev/wireless" ] || [ -d "$dev/phy80211" ]; then
+			printf '%s\n' "$iface"
+		fi
+	done
+	;;
+scan)
+	require iw
+	iface=$(find_iface) || {
+		printf 'core7wifi: no wireless interface found\n' >&2
+		exit 1
+	}
+	ifconfig "$iface" up 2>/dev/null || true
+	iw dev "$iface" scan
+	;;
+status)
+	iface=$(find_iface) || {
+		printf 'core7wifi: no wireless interface found\n' >&2
+		exit 1
+	}
+	if command -v iw >/dev/null 2>&1; then
+		iw dev "$iface" link || true
+	fi
+	ifconfig "$iface" 2>/dev/null || true
+	;;
+connect)
+	ssid=${1:-}
+	[ -n "$ssid" ] || usage
+	pass=${2:-}
+	require wpa_passphrase
+	iface=$(find_iface) || {
+		printf 'core7wifi: no wireless interface found\n' >&2
+		exit 1
+	}
+	[ -f "$CONF" ] || : >"$CONF"
+	if [ -z "$pass" ]; then
+		printf 'Passphrase for %s (empty for an open network): ' "$ssid"
+		IFS= read -r pass
+	fi
+	if [ -z "$pass" ]; then
+		printf '\nnetwork={\n\tssid="%s"\n\tkey_mgmt=NONE\n}\n' \
+		    "$ssid" >>"$CONF"
+	else
+		tmp=$(mktemp "${TMPDIR:-/tmp}/core7wifi.XXXXXX")
+		trap 'rm -f "$tmp"' EXIT HUP INT TERM
+		wpa_passphrase "$ssid" "$pass" >"$tmp"
+		cat "$tmp" >>"$CONF"
+		rm -f "$tmp"
+		trap - EXIT HUP INT TERM
+	fi
+	printf 'core7wifi: saved network %s; connecting\n' "$ssid"
+	start "$iface"
+	;;
+restart)
+	iface=$(find_iface) || {
+		printf 'core7wifi: no wireless interface found\n' >&2
+		exit 1
+	}
+	start "$iface"
+	;;
+disconnect)
+	if command -v killall >/dev/null 2>&1; then
+		killall wpa_supplicant 2>/dev/null || true
+	fi
+	;;
+*)
+	usage
+	;;
+esac

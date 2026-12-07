@@ -1,0 +1,150 @@
+#!/bin/sh
+# core7-update -- install a Core7 kernel/initramfs/module update on a running
+# system and refresh the copy on the EFI System Partition.
+#
+#   core7-update vmlinuz [initramfs]
+#   core7-update core7-update.tar.gz
+#   core7-update https://example.invalid/core7-update.tar.gz
+#
+# A bundle is a tar archive containing vmlinuz, initramfs.img.gz and an
+# optional lib/modules/<release> tree (produced by "make update-bundle").
+set -eu
+
+usage()
+{
+	cat >&2 <<'EOF'
+usage: core7-update <vmlinuz|bundle.tar.gz|URL> [initramfs]
+EOF
+	exit 2
+}
+
+[ $# -ge 1 ] && [ $# -le 2 ] || usage
+case "$1" in
+-h|--help) usage ;;
+esac
+
+SRC=$1
+INITRD_SRC=${2:-}
+TMPDIR=$(mktemp -d /tmp/core7-update.XXXXXX)
+MNT="$TMPDIR/esp"
+MOUNTED=0
+
+cleanup()
+{
+	if [ "$MOUNTED" = 1 ]; then
+		sync
+		umount "$MNT" 2>/dev/null || true
+	fi
+	rm -rf "$TMPDIR"
+}
+trap cleanup EXIT HUP INT TERM
+
+fetch()
+{
+	src=$1
+	out=$2
+	case "$src" in
+	http://*|https://*)
+		if command -v curl >/dev/null 2>&1; then
+			curl -fsSL -o "$out" "$src"
+		elif command -v wget >/dev/null 2>&1; then
+			wget -q -O "$out" "$src"
+		else
+			printf 'core7-update: curl or wget required for %s\n' \
+			    "$src" >&2
+			exit 1
+		fi
+		;;
+	*)
+		[ -f "$src" ] || {
+			printf 'core7-update: file not found: %s\n' "$src" >&2
+			exit 1
+		}
+		cp -f "$src" "$out"
+		;;
+	esac
+}
+
+find_esp()
+{
+	mkdir -p "$MNT"
+	for dev in /dev/nvme*p1 /dev/mmcblk*p1 /dev/sd*1 /dev/vd*1 /dev/hd*1; do
+		[ -b "$dev" ] || continue
+		if mount -t vfat "$dev" "$MNT" 2>/dev/null; then
+			if [ -f "$MNT/grub.cfg" ] && [ -d "$MNT/EFI/BOOT" ]; then
+				MOUNTED=1
+				printf '%s\n' "$dev"
+				return 0
+			fi
+			umount "$MNT" 2>/dev/null || true
+		fi
+	done
+	return 1
+}
+
+# Turn a bundle into a directory holding vmlinuz, initramfs.img.gz and
+# lib/modules.  A plain kernel file is wrapped in the same layout.
+PAYLOAD="$TMPDIR/payload"
+mkdir -p "$PAYLOAD"
+case "$SRC" in
+*.tar.gz|*.tgz|*.tar.xz|*.tar)
+	fetch "$SRC" "$TMPDIR/bundle"
+	command -v tar >/dev/null 2>&1 || {
+		printf 'core7-update: tar is required for a bundle\n' >&2
+		exit 1
+	}
+	tar -xaf "$TMPDIR/bundle" -C "$PAYLOAD"
+	;;
+*)
+	fetch "$SRC" "$PAYLOAD/vmlinuz"
+	;;
+esac
+
+[ -f "$PAYLOAD/vmlinuz" ] || {
+	printf 'core7-update: bundle has no vmlinuz\n' >&2
+	exit 1
+}
+
+if [ -n "$INITRD_SRC" ]; then
+	fetch "$INITRD_SRC" "$PAYLOAD/initramfs.img.gz"
+fi
+
+if [ ! -f "$PAYLOAD/initramfs.img.gz" ] && [ -f "$PAYLOAD/core7.initrd" ]; then
+	mv -f "$PAYLOAD/core7.initrd" "$PAYLOAD/initramfs.img.gz"
+fi
+
+# Install kernel modules from the bundle, if present, before the next boot.
+if [ -d "$PAYLOAD/lib/modules" ]; then
+	mkdir -p /lib/modules
+	for release in "$PAYLOAD"/lib/modules/*; do
+		[ -d "$release" ] || continue
+		name=${release##*/}
+		rm -rf "/lib/modules/$name"
+		cp -a "$release" "/lib/modules/$name"
+		if command -v depmod >/dev/null 2>&1; then
+			depmod "$name" >/dev/null 2>&1 || true
+		fi
+		printf 'core7-update: installed modules for %s\n' "$name"
+	done
+fi
+
+ESP_DEV=$(find_esp) || {
+	printf 'core7-update: could not locate Core7 EFI System Partition\n' >&2
+	exit 1
+}
+
+[ -f "$MNT/vmlinuz" ] && cp -f "$MNT/vmlinuz" "$MNT/vmlinuz.bak"
+cp -f "$PAYLOAD/vmlinuz" "$MNT/vmlinuz"
+if [ -f "$PAYLOAD/initramfs.img.gz" ]; then
+	[ -f "$MNT/core7.initrd" ] &&
+	    cp -f "$MNT/core7.initrd" "$MNT/core7.initrd.bak"
+	cp -f "$PAYLOAD/initramfs.img.gz" "$MNT/core7.initrd"
+fi
+
+mkdir -p /boot
+cp -f "$PAYLOAD/vmlinuz" /boot/vmlinuz
+chmod 0644 /boot/vmlinuz
+
+sync
+printf 'core7-update: updated %s (ESP %s) and /boot/vmlinuz\n' \
+    "$ESP_DEV" "$MNT"

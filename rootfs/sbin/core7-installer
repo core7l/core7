@@ -166,6 +166,54 @@ mount_installer_media()
 	return 1
 }
 
+setup_accounts()
+{
+	[ -x /sbin/core7user ] || return 0
+
+	if [ -n "${CORE7_INSTALL_USER:-}" ]; then
+		if ! /sbin/core7user --root "$TARGET" add \
+		    "$CORE7_INSTALL_USER"; then
+			printf 'Could not create user %s.\n' \
+			    "$CORE7_INSTALL_USER" >&2
+			return 1
+		fi
+		if [ -n "${CORE7_INSTALL_PASSWORD:-}" ]; then
+			CORE7_PASSWORD=$CORE7_INSTALL_PASSWORD \
+			    /sbin/core7user --root "$TARGET" passwd \
+			    "$CORE7_INSTALL_USER" || return 1
+		fi
+	fi
+
+	if [ -n "${CORE7_ROOT_PASSWORD:-}" ]; then
+		CORE7_PASSWORD=$CORE7_ROOT_PASSWORD \
+		    /sbin/core7user --root "$TARGET" passwd root || return 1
+		return 0
+	fi
+
+	[ -t 0 ] || return 0
+	printf '\nAccount setup\n'
+	printf 'Set a root password now? [Y/n] '
+	read -r answer || answer=y
+	case "$answer" in
+	[Nn]*) ;;
+	*)
+		/sbin/core7user --root "$TARGET" passwd root || return 1
+		;;
+	esac
+
+	printf 'Create an ordinary user? [y/N] '
+	read -r answer || answer=n
+	case "$answer" in
+	[Yy]*)
+		printf 'User name: '
+		read -r username || return 1
+		/sbin/core7user --root "$TARGET" add "$username" || return 1
+		/sbin/core7user --root "$TARGET" passwd "$username" || return 1
+		;;
+	esac
+	return 0
+}
+
 install_disk()
 {
 	disk=${CORE7_INSTALL_DISK:-}
@@ -305,6 +353,11 @@ install_disk()
 		/sbin/core7resize "$TARGET" || \
 			printf 'Warning: could not grow the root filesystem.\n' >&2
 	fi
+	setup_accounts || {
+		printf 'Account setup failed.\n' >&2
+		/bin/umount "$TARGET" || true
+		return 1
+	}
 	/bin/umount "$TARGET" || \
 		printf 'Warning: could not unmount %s.\n' "$TARGET" >&2
 	/bin/sync

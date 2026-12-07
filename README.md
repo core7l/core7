@@ -85,9 +85,10 @@ Hardware installer:
   `dd`.
 
   The installed kernel command line uses `core7.root=LABEL=CORE7_SYS`.
-  PID 1 finds that ext4 label, moves `/proc`, `/sys`, `/dev`, `/run`, and
-  `/tmp` into the persistent root, then re-executes `/init`. The installed
-  root also carries `/etc/fstab` with the same label.
+  Keel, the Core7 init system, is PID 1. It finds that ext4 label, moves
+  `/proc`, `/sys`, `/dev`, `/run`, and `/tmp` into the persistent root, then
+  re-executes `/init` (a symlink to `/sbin/keel`). The installed root also
+  carries `/etc/fstab` with the same label.
 
   The initramfs carries the NVMe, virtio-blk, USB storage/UAS, and HID
   modules needed to see a target disk. AHCI/SATA and the USB host

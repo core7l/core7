@@ -22,14 +22,66 @@ fi
 MODPROBE=/sbin/modprobe
 [ -x "$MODPROBE" ] || MODPROBE=/bin/modprobe
 if [ -x "$MODPROBE" ]; then
-	"$MODPROBE" -a i915 amdgpu nouveau e1000e igb igc r8169 iwlwifi \
-		rtw88_pci ath10k_pci ath11k_pci mt7921e snd_hda_intel snd_usb_audio \
-		usb_storage uas >/dev/null 2>&1 || true
+	"$MODPROBE" -a i915 amdgpu nouveau e1000e igb igc r8169 ixgbe ice i40e \
+		atl1c alx iwlwifi rtw88_pci rtw89_pci ath10k_pci ath11k_pci \
+		mt7921e mt7925e rtl8xxxu ath9k snd_hda_intel snd_usb_audio \
+		usb_storage uas nf_tables nfnetlink nf_conntrack nft_ct \
+		nf_nat nft_nat nft_reject >/dev/null 2>&1 || true
+fi
+
+# First-boot root password setup when shadow entry is locked.
+if ! grep -qw 'core7.autologin=1' /proc/cmdline 2>/dev/null; then
+	if [ -f /etc/shadow ] && grep -q '^root:[!*]:' /etc/shadow && [ -t 0 ]; then
+		printf '\nCore7 first boot: please set a root password.\n'
+		if [ -x /sbin/core7user ]; then
+			until /sbin/core7user passwd root; do
+				printf 'Password setup failed, please try again.\n'
+			done
+		elif [ -x /bin/passwd ]; then
+			until /bin/passwd -a sha256 root; do
+				printf 'Password setup failed, please try again.\n'
+			done
+		fi
+	fi
 fi
 
 # /etc/rc is a short-lived child of PID 1. Keep the network worker alive
 # after this shell exits and hands control to the login shell.
 trap '' HUP
+
+if [ "${CORE7_FIREWALL:-1}" = 1 ] && [ -x /sbin/nft ] && [ -f /etc/nftables.conf ]; then
+	/sbin/nft -f /etc/nftables.conf >/dev/null 2>&1 || true
+fi
+
+if [ "${CORE7_SSH:-1}" = 1 ] && [ -x /usr/sbin/dropbear ]; then
+	mkdir -p /etc/dropbear
+	if [ ! -f /etc/dropbear/dropbear_ed25519_host_key ] && [ -x /usr/bin/dropbearkey ]; then
+		/usr/bin/dropbearkey -t ed25519 -f /etc/dropbear/dropbear_ed25519_host_key >/dev/null 2>&1 || true
+	fi
+	/usr/sbin/dropbear -R >/dev/null 2>&1 || true
+fi
+
+# Bring up wireless interfaces with wpa_supplicant when a configuration is
+# present.  The supplicant runs in the background; the DHCP worker below waits
+# for the link to associate before asking for a lease.
+is_wireless() {
+	[ -d "/sys/class/net/$1/wireless" ] || [ -d "/sys/class/net/$1/phy80211" ]
+}
+
+if [ "${CORE7_WIFI:-1}" = 1 ] && [ -x /sbin/wpa_supplicant ] &&
+    [ -f /etc/wpa_supplicant.conf ]; then
+	if command -v rfkill >/dev/null 2>&1; then
+		rfkill unblock wifi >/dev/null 2>&1 || true
+	fi
+	for netdev in /sys/class/net/*; do
+		iface=${netdev##*/}
+		is_wireless "$iface" || continue
+		printf 'Starting wpa_supplicant on %s\n' "$iface"
+		/bin/ifconfig "$iface" up >/dev/null 2>&1 || true
+		/sbin/wpa_supplicant -B -D nl80211 -i "$iface" \
+		    -c /etc/wpa_supplicant.conf >/dev/null 2>&1 || true
+	done
+fi
 
 if [ "${CORE7_NETWORK:-1}" = 1 ] && [ -x /bin/dhcp ]; then
 	for netdev in /sys/class/net/*; do
@@ -39,9 +91,40 @@ if [ "${CORE7_NETWORK:-1}" = 1 ] && [ -x /bin/dhcp ]; then
 		esac
 		printf 'Starting DHCP on %s\n' "$iface"
 		/bin/ifconfig "$iface" up >/dev/null 2>&1 || true
-		(
-			/bin/sleep 2
-			/bin/dhcp -f -i "$iface"
-		) >/dev/null 2>&1 &
+		if is_wireless "$iface" && [ -x /sbin/iw ]; then
+			# Association can take several seconds; do not delay the
+			# console while waiting for an AP.
+			(
+				waited=0
+				while [ "$waited" -lt 30 ]; do
+					/sbin/iw dev "$iface" link 2>/dev/null |
+					    grep -q '^Connected to' && break
+					/bin/sleep 1
+					waited=$((waited + 1))
+				done
+				exec /bin/dhcp -q -f -t 3 -T 1 -n -i "$iface"
+			) >/dev/null 2>&1 &
+		else
+			/bin/sleep 1
+			# Obtain the first lease synchronously: a background worker
+			# dies with the rc session on some kernels, leaving the
+			# interface unconfigured.  -n bounds an unplugged NIC to a
+			# few seconds instead of blocking boot indefinitely.
+			/bin/dhcp -q -f -t 3 -T 1 -n -i "$iface" \
+			    >/dev/null 2>&1 || true
+		fi
 	done
+fi
+
+if [ "${CORE7_NTP:-1}" = 1 ] && [ -x /bin/sntp ]; then
+	(
+		/bin/sleep 5
+		attempt=0
+		while [ "$attempt" -lt 6 ]; do
+			/bin/sntp -s -q \
+			    "${CORE7_NTP_SERVER:-pool.ntp.org}" && break
+			/bin/sleep 5
+			attempt=$((attempt + 1))
+		done
+	) >/dev/null 2>&1 &
 fi

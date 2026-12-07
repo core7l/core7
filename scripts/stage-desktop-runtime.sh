@@ -29,6 +29,21 @@ install -d "$rootfs/lib" "$rootfs/usr/bin" "$rootfs/usr/libexec"
 find "$sysroot/lib" -maxdepth 1 \( -type f -o -type l \) \
 	-name 'lib*.so*' -exec cp -a {} "$rootfs/lib/" \;
 
+if [ -d "$sysroot/lib/dri" ]; then
+	install -d "$rootfs/lib/dri"
+	cp -a "$sysroot/lib/dri"/. "$rootfs/lib/dri/"
+fi
+
+for gui_bin in tinywl; do
+	if [ -x "$sysroot/bin/$gui_bin" ]; then
+		install -m 0755 "$sysroot/bin/$gui_bin" "$rootfs/usr/bin/$gui_bin"
+	fi
+done
+if [ -x "$sysroot/bin/seatd" ]; then
+	install -d "$rootfs/usr/sbin"
+	install -m 0755 "$sysroot/bin/seatd" "$rootfs/usr/sbin/seatd"
+fi
+
 # The target compiler emits the musl interpreter as /lib/ld-musl-x86_64.so.1.
 # The sysroot's libc.so is that interpreter for this tree, so expose the
 # canonical runtime name without duplicating the loader binary.
