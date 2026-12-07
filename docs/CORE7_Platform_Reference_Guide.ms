@@ -117,7 +117,8 @@ The kernel starts /init, a symlink to /sbin/keel. Keel mounts proc, sysfs, devtm
 
 .ne 20
 .sp .2v
-.PSPIC -C docs/assets/core7-boot-path.eps 6.15i
+\X'pdf: pdfpic docs/assets/core7-boot-path.pdf -C 6.15i 3.60i'
+.sp 3.60i
 .sp .1v
 .ce 1
 \fI Figure 2. Core7 boot path from firmware to the supervised target console. Source: src/keel/keel.c, scripts/core7-grub.cfg and rootfs/etc/rc. \fR
@@ -134,7 +135,8 @@ The firmware API and lookup behaviour are described by the Linux kernel document
 
 .ne 18
 .sp .2v
-.PSPIC -C docs/assets/core7-firmware-lifecycle.eps 6.15i
+\X'pdf: pdfpic docs/assets/core7-firmware-lifecycle.pdf -C 6.15i 3.23i'
+.sp 3.23i
 .sp .1v
 .ce 1
 \fI Figure 3. Firmware lifecycle from a licensed host tree to a driver-visible runtime object. Source: scripts/stage-firmware.sh and scripts/mkrootfs-image.sh. \fR
@@ -158,7 +160,8 @@ The standard QEMU invocation is:
 
 .ne 20
 .sp .2v
-.PSPIC -C docs/assets/core7-build-pipeline.eps 6.15i
+\X'pdf: pdfpic docs/assets/core7-build-pipeline.pdf -C 6.15i 3.36i'
+.sp 3.36i
 .sp .1v
 .ce 1
 \fI Figure 4. Core7 build pipeline and artifact boundaries. Source: Makefile, scripts/mkinitramfs.sh, scripts/build-esp-image.sh and scripts/build-disk-image.sh. \fR
@@ -185,7 +188,8 @@ wpa_supplicant is the user-space WPA and IEEE 802.1X component. It asks the Linu
 The upstream architecture is reproduced below as a technical reference figure. It shows the control interface used by wpa_cli and graphical front ends, the event loop, the driver interface, the WPA/WPA2 and EAPOL state machines, the EAP methods and the kernel wireless driver boundary. In Core7, this model maps to the nl80211 path used by iw and the wpa_supplicant service started from /etc/rc.
 
 .sp .2v
-.PSPIC -C docs/assets/wpa-supplicant-architecture.eps 6.15i
+\X'pdf: pdfpic docs/assets/wpa-supplicant-architecture.pdf -C 6.15i 4.08i'
+.sp 4.08i
 .sp .1v
 .ce 1
 \fI Figure 1. wpa_supplicant architecture and driver boundary. Source: https://www.w1.fi/wpa_supplicant/devel/ \fR
@@ -236,7 +240,8 @@ nftables is loaded from /etc/nftables.conf during /etc/rc. The kernel side uses 
 
 .ne 20
 .sp .2v
-.PSPIC -C docs/assets/core7-runtime-control-plane.eps 6.15i
+\X'pdf: pdfpic docs/assets/core7-runtime-control-plane.pdf -C 6.15i 3.49i'
+.sp 3.49i
 .sp .1v
 .ce 1
 \fI Figure 5. Core7 runtime control plane: network, security and kernel policy branches launched by /etc/rc. Source: rootfs/etc/rc and the corresponding rootfs configuration files. \fR
@@ -266,7 +271,8 @@ Keep a known-good kernel and update bundle before changing the installed ESP. Th
 
 .ne 20
 .sp .2v
-.PSPIC -C docs/assets/core7-update-lifecycle.eps 6.15i
+\X'pdf: pdfpic docs/assets/core7-update-lifecycle.pdf -C 6.15i 3.36i'
+.sp 3.36i
 .sp .1v
 .ce 1
 \fI Figure 6. Kernel and ESP update lifecycle. Source: rootfs/sbin/core7-update and Makefile target update-bundle. \fR
@@ -292,7 +298,8 @@ Before a physical release, build the final kernel and image from one revision, r
 
 .ne 18
 .sp .2v
-.PSPIC -C docs/assets/core7-release-verification.eps 6.15i
+\X'pdf: pdfpic docs/assets/core7-release-verification.pdf -C 6.15i 3.35i'
+.sp 3.35i
 .sp .1v
 .ce 1
 \fI Figure 7. Release verification ladder from repository checks to physical hardware evidence. Source: Makefile target check and the release procedure in this guide. \fR
