@@ -1,5 +1,5 @@
 ." Core7 Platform Reference and Operations Guide
-." Render with: groff -ms -Tpdf CORE7_MASTER_PLAN.ms > CORE7_MASTER_PLAN.pdf
+." Render with: groff -ms -Tpdf CORE7_Platform_Reference_Guide.ms > CORE7_Platform_Reference_Guide.pdf
 .nr PS 10
 .nr VS 14
 .nr PD 0.5v
@@ -18,7 +18,7 @@
 .ft B
 .ps 17
 .vs 20
-\$1
+\\$1
 .ft R
 .ps 10
 .vs 14
@@ -30,17 +30,18 @@
 .ft B
 .ps 12
 .vs 15
-\$1
+\\$1
 .ft R
 .ps 10
 .vs 14
 .sp .2v
 ..
 .de CODE
-.ft CR
+.ft B
 .ps 9
 .vs 11
-\$1
+\\$1
+.br
 .ft R
 .ps 10
 .vs 14
@@ -49,14 +50,14 @@
 .sp .4v
 .in 0.15i
 .ft B
-\$1
+\\$1
 .ft R
 .in 0
 .sp .4v
 ..
 .de ITEM
 .ti 0.2i
-\(bu  \$1
+\(bu  \\$1
 ..
 .de FOOT
 .sp 1v
@@ -218,7 +219,7 @@ When enabled, /etc/rc loads common Ethernet, Wi-Fi and audio modules, unblocks W
 .CODE "core7wifi list"
 .CODE "core7wifi scan"
 .CODE "core7wifi status"
-.CODE "core7wifi connect \\"Network name\\" \\"passphrase\\""
+.CODE "core7wifi connect SSID PASSPHRASE"
 .CODE "core7wifi restart"
 .CODE "core7wifi disconnect"
 Configuration is stored in /etc/wpa_supplicant.conf. The tool uses iw, wpa_supplicant and Toybox-compatible killall; it does not require pkill.

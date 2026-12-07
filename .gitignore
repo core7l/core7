@@ -9,8 +9,6 @@
 /CORE7_MASTER_PLAN.*
 /docs/*PLAN*.html
 /docs/*PLAN*.pdf
-!/CORE7_MASTER_PLAN.pdf
-!/docs/CORE7_MASTER_PLAN.html
 /rootfs/bin/*
 !/rootfs/bin/.gitkeep
 /rootfs/sbin/*
