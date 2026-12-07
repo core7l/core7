@@ -2,227 +2,88 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Core7 Platform Reference and Operations Guide</title>
+<title>Core7 Platform Reference</title>
 <style>
-@page { size: A4; margin: 16mm 16mm 18mm; }
-* { box-sizing: border-box; }
-body { background: #fff; color: #253342; font: 10pt/1.48 Arial, sans-serif; margin: 0; }
-h1, h2, h3, h4 { color: #102a43; page-break-after: avoid; }
-h1 { font-size: 29pt; letter-spacing: -.5pt; line-height: 1.08; margin: 0 0 12pt; }
-h2 { border-bottom: 2px solid #c6d8e6; font-size: 17pt; margin: 24pt 0 10pt; padding-bottom: 5pt; }
-h3 { color: #1f4e79; font-size: 12pt; margin: 15pt 0 5pt; }
-h4 { font-size: 10.5pt; margin: 12pt 0 4pt; }
-p, ul, ol, pre, table { margin: 7pt 0 11pt; }
-ul, ol { padding-left: 21pt; }
-li { margin: 3pt 0; }
-code, pre { font-family: "Liberation Mono", monospace; }
-code { background: #eef3f7; border-radius: 2pt; padding: 1pt 3pt; }
-pre { background: #f5f7f9; border: 1px solid #d4dee7; border-radius: 3pt; padding: 9pt 10pt; white-space: pre-wrap; }
-table { border-collapse: collapse; width: 100%; }
-th { background: #e8f1f7; color: #102a43; text-align: left; }
-td, th { border: 1px solid #c8d5df; padding: 5pt 6pt; vertical-align: top; }
-tr { page-break-inside: avoid; }
-.cover { min-height: 240mm; page-break-after: always; padding-top: 46mm; }
-.eyebrow { color: #2f7f9f; font-size: 9pt; font-weight: bold; letter-spacing: 2.2pt; text-transform: uppercase; }
-.subtitle { color: #52606d; font-size: 14pt; line-height: 1.35; margin: 0 0 25pt; max-width: 145mm; }
-.meta { border-top: 1px solid #c6d8e6; color: #52606d; padding-top: 10pt; }
-.hero { background: #102a43; color: #fff; margin-top: 26pt; padding: 12pt 14pt; }
-.hero strong { color: #a8e0f2; }
-.note { background: #eef6fb; border-left: 4px solid #3b82a0; margin: 10pt 0 13pt; padding: 9pt 11pt; }
-.warning { background: #fff8e8; border-left-color: #bd7b18; }
-.success { background: #edf8f2; border-left-color: #2f855a; }
-.label { color: #52606d; font-size: 8.5pt; font-weight: bold; letter-spacing: .5pt; text-transform: uppercase; }
-.toc { background: #f7fafc; border: 1px solid #d7e1e8; padding: 10pt 14pt; }
-.toc ol { margin: 0; }
-.toc li { margin: 4pt 0; }
-.toc a { color: #1f4e79; text-decoration: none; }
-.section { page-break-before: always; }
-.grid { display: table; table-layout: fixed; width: 100%; }
-.card { background: #f7fafc; border: 1px solid #d7e1e8; display: table-cell; padding: 9pt; width: 33.333%; }
-.card + .card { border-left: 0; }
-.card h3 { margin-top: 0; }
-.small { color: #52606d; font-size: 8.5pt; }
-.footer { color: #52606d; font-size: 8.5pt; margin-top: 18pt; }
+@page { size: A4; margin: 18mm 17mm; }
+body { color: #263746; font: 10.5pt/1.55 Arial, sans-serif; margin: 0; }
+p { margin: 0 0 12pt; }
+.cover { min-height: 235mm; padding-top: 62mm; page-break-after: always; }
+.name { color: #102a43; font-size: 30pt; font-weight: 700; letter-spacing: 1pt; }
+.line { color: #52606d; font-size: 14pt; margin-top: 12pt; }
+.meta { border-top: 1px solid #c5d4df; color: #52606d; margin-top: 28pt; padding-top: 10pt; }
+.command { background: #f4f7f9; border-left: 3px solid #3b82a0; font-family: monospace; margin: 9pt 0 13pt; padding: 7pt 10pt; white-space: pre-wrap; }
+.reference { color: #1f4e79; overflow-wrap: anywhere; }
+.end { color: #52606d; font-size: 8.5pt; margin-top: 20pt; }
 </style>
 </head>
 <body>
-
-<section class="cover">
-  <div class="eyebrow">Core7 operating system</div>
-  <h1>Platform Reference<br>and Operations Guide</h1>
-  <p class="subtitle">Build, boot, configure and maintain a compact x86_64 Linux + musl system with an OpenBSD-inspired userland.</p>
-  <p class="meta"><strong>Document type:</strong> Engineering reference<br>
-  <strong>Revision:</strong> 2026-12-07<br>
-  <strong>Target:</strong> x86_64 · Linux 6.6.21 · musl 1.2.5 · UEFI/GPT<br>
-  <strong>Toolchain:</strong> Clang/LLD · static system utilities</p>
-  <div class="hero"><strong>Release status</strong><br>Repository checks pass and a complete root filesystem image has been built. Physical-device certification remains a separate step for the target's exact Wi-Fi, graphics, audio and firmware combination.</div>
-</section>
-
-<h2>How to use this document</h2>
-<p>This guide is the operational reference for Core7. It describes the repository interfaces that a developer, release engineer or system operator needs to use. Each procedure names its source of truth: a Make target, a script, a configuration file or a target-side command.</p>
-<div class="toc">
-  <div class="label">Contents</div>
-  <ol>
-    <li><a href="#model">System model</a></li>
-    <li><a href="#layout">Repository and image layout</a></li>
-    <li><a href="#build">Build and verification workflow</a></li>
-    <li><a href="#boot">Boot and storage reference</a></li>
-    <li><a href="#network">Network and Wi-Fi operations</a></li>
-    <li><a href="#security">Accounts, SSH, TLS and firewall</a></li>
-    <li><a href="#update">Kernel and ESP updates</a></li>
-    <li><a href="#hardware">Hardware support matrix</a></li>
-    <li><a href="#trouble">Troubleshooting and release checklist</a></li>
-  </ol>
+<div class="cover">
+  <div class="name">CORE7</div>
+  <div class="line">Platform reference</div>
+  <div class="meta">x86_64 Linux + musl<br>Linux 6.6.21 · musl 1.2.5 · UEFI/GPT<br>Revision 2026-12-07</div>
 </div>
 
-<h2 id="model">1. System model</h2>
-<p>Core7 is a small, auditable operating system assembled from a Clang/LLD cross-toolchain, musl, selected OpenBSD utilities, Toybox, a native package manager and the Keel init system.</p>
-<div class="grid">
-  <div class="card"><h3>Build host</h3><p>Fetches or receives pinned vendor sources, builds target ports and produces bootable artifacts.</p></div>
-  <div class="card"><h3>Boot media</h3><p>Contains the EFI payload, kernel, initramfs and installer data for UEFI or hybrid BIOS boot.</p></div>
-  <div class="card"><h3>Target system</h3><p>Runs Keel as PID 1, pivots to <code>CORE7_SYS</code>, then starts login, network and base services.</p></div>
-</div>
-<pre>Firmware / UEFI or BIOS
-        |
-        v
-Linux 6.6.21  ->  /init  ->  /sbin/keel (PID 1)
-        |
-        +-- proc, sysfs, devtmpfs, devpts, run, tmp
-        +-- persistent root: LABEL=CORE7_SYS
-        +-- /etc/rc: drivers, accounts, firewall, SSH, Wi-Fi, DHCP, NTP
-        +-- getty/login on tty1 and serial console when available</pre>
-<div class="note"><strong>Release boundary.</strong> Build and QEMU tests verify the software path. They do not replace a physical boot test with the intended laptop or mini-PC, especially for licensed firmware and device-specific graphics/audio behaviour.</div>
+<p>Core7 is a compact x86_64 Linux system built around musl, a Clang/LLD cross-toolchain, selected OpenBSD utilities, Toybox, a small native package manager and the Keel init process. The repository is structured around ordinary build targets and files that can be inspected without a service manager or a distribution-specific packaging layer. The target image contains an initramfs, a persistent ext4 root filesystem labelled CORE7_SYS, an EFI payload and the runtime configuration under rootfs/etc.</p>
 
-<h2 id="layout" class="section">2. Repository and image layout</h2>
-<table>
-<tr><th>Path</th><th>Purpose</th></tr>
-<tr><td><code>Makefile</code></td><td>Top-level build, check, image, release and update-bundle entry points.</td></tr>
-<tr><td><code>kernel/configs/</code></td><td>Hardware profile and fragment for storage, input, networking, wireless, GPU, MMC and netfilter support.</td></tr>
-<tr><td><code>ports/</code></td><td>Target build recipes for base utilities and added services such as curl, Dropbear, nftables and wpa_supplicant.</td></tr>
-<tr><td><code>rootfs/etc/</code></td><td>Runtime policy: boot script, CA trust, CPM repositories, firewall and Wi-Fi configuration.</td></tr>
-<tr><td><code>rootfs/sbin/</code></td><td>Installer, Wi-Fi front-end, target updater, account utility and Keel init binary.</td></tr>
-<tr><td><code>scripts/</code></td><td>Source synchronization, firmware staging, image generation, desktop staging and kernel profile checks.</td></tr>
-<tr><td><code>firmware/staged/</code></td><td>Ignored build input containing locally supplied, licensed firmware. It is copied into the image but is not redistributed by the source tree.</td></tr>
-</table>
-<h3>Generated artifacts</h3>
-<table>
-<tr><th>Artifact</th><th>Make target</th><th>Use</th></tr>
-<tr><td><code>build/core7-rootfs.ext4</code></td><td><code>make rootfs-image</code></td><td>Persistent installed root filesystem.</td></tr>
-<tr><td><code>build/initramfs.img.gz</code></td><td><code>make initramfs</code></td><td>Early boot filesystem containing Keel and boot-critical tools.</td></tr>
-<tr><td><code>build/core7-update.tar.gz</code></td><td><code>make update-bundle</code></td><td>Kernel, initramfs and matching modules for target-side update.</td></tr>
-<tr><td><code>build/core7-uefi.img</code></td><td><code>make disk-image</code></td><td>UEFI/GPT test or installation disk image.</td></tr>
-</table>
+<p>The boot path is direct. The kernel starts /init, which is a symlink to /sbin/keel. Keel mounts proc, sysfs, devtmpfs, devpts and the runtime filesystems, loads the storage and input support needed by the machine, finds the CORE7_SYS filesystem and pivots into it. The target's /etc/rc then applies the network, firewall, account, SSH, wireless and time configuration before Keel starts console getty processes.</p>
 
-<h2 id="build" class="section">3. Build and verification workflow</h2>
-<h3>Fast validation</h3>
-<pre>make check</pre>
-<p>This runs the toolchain and compatibility tests, CPM tests, native Core7 utilities, port checks, shell syntax validation, the kernel profile audit and the QEMU availability check.</p>
-<h3>Build the complete root image</h3>
-<pre>make rootfs-image</pre>
-<p>The target installs the shell, account tools, networking stack, TLS/CA files, SSH, firewall, audio utilities, desktop runtime, kernel modules and staged firmware before creating the ext4 image.</p>
-<h3>Build boot media</h3>
-<pre>CORE7_FIRMWARE_SOURCE=/path/to/licensed/firmware make iso
+<p>The kernel profile treats NVMe, SATA/AHCI, SCSI disk, USB storage and UAS, VirtIO block, xHCI, USB HID and MMC/SDHCI as boot-relevant hardware. The Linux firmware API lets a driver request a named firmware object and receive either the image or an error. The upstream description is available at <a class="reference" href="https://docs.kernel.org/6.14/driver-api/firmware/introduction.html">docs.kernel.org firmware introduction</a> and the request API is documented at <a class="reference" href="https://www.kernel.org/doc./html/next/driver-api/firmware/request_firmware.html">request_firmware</a>.</p>
+
+<p>Firmware is an image input, not a source-tree asset. scripts/stage-firmware.sh takes a locally supplied tree from CORE7_FIRMWARE_SOURCE, or from /lib/firmware or /usr/lib/firmware, and copies the families used by the selected kernel drivers. The staging set covers Intel wireless and Bluetooth, Realtek NIC and wireless devices, Atheros, MediaTek, Broadcom, AMD GPU, Intel GPU and the signed wireless regulatory database. If the source is absent, the build stops instead of creating an image whose driver support is only nominal. The resulting tree is copied to /lib/firmware by scripts/mkrootfs-image.sh and is not committed because vendor firmware has separate licensing and distribution terms.</p>
+
+<p>A normal validation run is:</p>
+<div class="command">make check</div>
+<p>A complete persistent root image is produced with:</p>
+<div class="command">make rootfs-image</div>
+<p>Boot media and a target update bundle are produced with:</p>
+<div class="command">CORE7_FIRMWARE_SOURCE=/path/to/licensed/firmware make iso
 make disk-image
-make update-bundle</pre>
-<div class="note warning"><strong>Firmware input.</strong> Firmware is intentionally not tracked in Git. Set <code>CORE7_FIRMWARE_SOURCE</code> when the build host does not provide <code>/lib/firmware</code> or <code>/usr/lib/firmware</code>. A missing firmware tree fails staging instead of producing a misleadingly incomplete image.</div>
-<h3>QEMU smoke test</h3>
-<pre>QEMU_DISK=build/core7-uefi.img \
-  QEMU_BIOS=/path/to/OVMF_CODE.fd scripts/run-qemu.sh</pre>
+make update-bundle</div>
+<p>The QEMU smoke path is:</p>
+<div class="command">QEMU_DISK=build/core7-uefi.img \
+QEMU_BIOS=/path/to/OVMF_CODE.fd scripts/run-qemu.sh</div>
 
-<h2 id="boot" class="section">4. Boot and storage reference</h2>
-<h3>Keel initialization</h3>
-<ol>
-<li>The kernel starts <code>/init</code>, a symlink to <code>/sbin/keel</code>.</li>
-<li>Keel mounts the early pseudo-filesystems and loads boot-critical storage/input modules when needed.</li>
-<li>It locates the persistent filesystem by label <code>CORE7_SYS</code> and pivots into it.</li>
-<li><code>/etc/rc</code> configures kernel policy, network, firewall, SSH, Wi-Fi and NTP.</li>
-<li>Keel supervises <code>getty</code> on the console and serial line when present.</li>
-</ol>
-<h3>Storage profile</h3>
-<p>The kernel profile includes built-in support for NVMe, SATA/AHCI, SCSI disk, USB storage/UAS, VirtIO block, xHCI and USB HID. MMC core, block, SDHCI and PCI support cover common eMMC, SD and internal card-reader paths.</p>
-<p>The installer uses a GPT layout with an EFI System Partition, a BIOS boot partition, a <code>CORE7_SYS</code> ext4 root and remaining data space. The updater refuses an ESP that does not look like a Core7 ESP.</p>
+<p>Wireless operation follows the Linux nl80211 model. wpa_supplicant is the user-space WPA and IEEE 802.1X component; it asks the kernel driver to scan and associate, performs the WPA/RSN handshake and keeps the connection state. This is why the image includes both the driver families and iw, wpa_supplicant, wpa_cli and wpa_passphrase. The upstream project documentation is at <a class="reference" href="https://www.w1.fi/wpa_supplicant/">w1.fi/wpa_supplicant</a> and its developer documentation is at <a class="reference" href="https://www.w1.fi/wpa_supplicant/devel/">w1.fi/wpa_supplicant/devel</a>.</p>
 
-<h2 id="network" class="section">5. Network and Wi-Fi operations</h2>
-<h3>Automatic boot behaviour</h3>
-<p>When enabled, <code>/etc/rc</code> loads common Ethernet, Wi-Fi and audio modules, unblocks Wi-Fi, starts <code>wpa_supplicant</code> on detected wireless interfaces, waits for association and starts DHCP. It then runs bounded SNTP retries after the network worker starts.</p>
-<h3><code>core7wifi</code> reference</h3>
-<pre>core7wifi list
+<p>The Core7 front-end stores network configuration in /etc/wpa_supplicant.conf and exposes the following target commands:</p>
+<div class="command">core7wifi list
 core7wifi scan
 core7wifi status
-core7wifi connect "Network name" "passphrase"
+core7wifi connect SSID PASSPHRASE
 core7wifi restart
-core7wifi disconnect</pre>
-<p>Configuration is stored in <code>/etc/wpa_supplicant.conf</code>. The tool uses <code>iw</code>, <code>wpa_supplicant</code> and Toybox-compatible <code>killall</code>; it does not require <code>pkill</code>.</p>
-<h3>Runtime switches</h3>
-<table>
-<tr><th>Variable</th><th>Default</th><th>Effect</th></tr>
-<tr><td><code>CORE7_WIFI</code></td><td><code>1</code></td><td>Enable automatic wireless supplicant startup.</td></tr>
-<tr><td><code>CORE7_NETWORK</code></td><td><code>1</code></td><td>Enable DHCP workers for non-loopback interfaces.</td></tr>
-<tr><td><code>CORE7_NTP_SERVER</code></td><td><code>pool.ntp.org</code></td><td>SNTP server used after network startup.</td></tr>
-</table>
+core7wifi disconnect</div>
+<p>At boot, /etc/rc detects wireless interfaces, brings them up, starts the supplicant, waits for an association and starts DHCP. CORE7_WIFI=0 disables that worker, CORE7_NETWORK=0 disables DHCP workers, and CORE7_NTP_SERVER changes the SNTP host. The restart path uses the Toybox-compatible killall command.</p>
 
-<h2 id="security" class="section">6. Accounts, SSH, TLS and firewall</h2>
-<h3>Accounts and console login</h3>
-<p>The shipped root account is locked until the installer or first boot sets a password. The native utility handles account creation without shadow-utils:</p>
-<pre>core7user passwd root
+<p>The ping change is a kernel policy change rather than a setuid workaround. Linux documents net.ipv4.ping_group_range as the inclusive group-ID range allowed to create ICMP datagram sockets; the default range can deny even root. Core7 writes 0 99999999 during boot so normal console users can use ping and ping6. The definition is in the kernel IP sysctl documentation at <a class="reference" href="https://docs.kernel.org/networking/ip-sysctl.html">docs.kernel.org IP sysctl</a>.</p>
+
+<p>The base image starts with a locked root password so that no known credential is shipped. During installation or first boot, the account utility can set the root password and create an operator account:</p>
+<div class="command">core7user passwd root
 core7user add operator
 core7user passwd operator
-core7user list</pre>
-<p>Toybox provides <code>getty</code>, <code>login</code>, <code>passwd</code>, <code>useradd</code>, <code>userdel</code>, <code>groupadd</code>, <code>su</code> and <code>chroot</code>.</p>
-<h3>SSH</h3>
-<p>Dropbear starts from <code>/etc/rc</code>, generates an Ed25519 host key when necessary and authenticates against the normal account database. Set <code>CORE7_SSH=0</code> to disable automatic startup.</p>
-<h3>HTTPS and CPM</h3>
-<p>OpenSSL, curl and the Mozilla CA bundle are installed. CPM reads the first repository from <code>/etc/cpm/repositories</code>:</p>
-<pre>cpm update
-cpm install package-name</pre>
-<p>Repository transport is configured for HTTPS. Repository signing and key rotation are release-hardening work beyond transport encryption.</p>
-<h3>Firewall</h3>
-<p>nftables and its kernel dependencies are included. The default policy is loaded from <code>/etc/nftables.conf</code>. Set <code>CORE7_FIREWALL=0</code> to skip boot-time loading for controlled diagnostics.</p>
+core7user list</div>
+<p>Toybox supplies getty, login, passwd, useradd, userdel, groupadd, su and chroot. Toybox is a multicall binary selected by the name of the installed symlink. Its upstream build and installation model is described at <a class="reference" href="https://landley.net/toybox/quick.html">landley.net/toybox/quick</a>.</p>
 
-<h2 id="update" class="section">7. Kernel and ESP updates</h2>
-<h3>Create a bundle</h3>
-<pre>make update-bundle</pre>
-<p>The bundle contains <code>vmlinuz</code>, <code>initramfs.img.gz</code> and the matching <code>lib/modules/&lt;release&gt;</code> tree.</p>
-<h3>Install on a running target</h3>
-<pre>core7-update /path/to/core7-update.tar.gz
+<p>Dropbear supplies the SSH server and client path. /etc/rc creates an Ed25519 host key when one is not present and starts the daemon unless CORE7_SSH=0 is set. Authentication uses the installed account database. The project source and release material are maintained at <a class="reference" href="https://dropbear.nl/mirror/dropbear.html">dropbear.nl/mirror/dropbear</a>.</p>
+
+<p>TLS is provided by OpenSSL and is used by curl and by the HTTPS-capable package and update paths. The CA bundle is installed at /etc/ssl/certs/ca-certificates.crt. curl validates the peer certificate against a local CA store and rejects the transfer when the chain or hostname does not validate. Core7 does not turn off that verification as a workaround. The references are <a class="reference" href="https://curl.se/docs/sslcerts.html">curl SSL certificates</a>, <a class="reference" href="https://everything.curl.dev/usingcurl/tls/verify.html">everything curl TLS verification</a> and <a class="reference" href="https://docs.openssl.org/">OpenSSL documentation</a>.</p>
+
+<p>CPM reads the first repository URL from /etc/cpm/repositories. cpm update fetches the repository index and cpm install package-name resolves a named package through that index:</p>
+<div class="command">cpm update
+cpm install package-name</div>
+<p>The configured repository is HTTPS. Transport security is in place, while repository metadata signing and key rotation remain separate release controls.</p>
+
+<p>nftables is loaded from /etc/nftables.conf during /etc/rc. The kernel side uses netfilter tables and connection tracking, while the user side supplies nft and its libmnl/libnftnl dependencies. CORE7_FIREWALL=0 skips the boot-time load for controlled diagnostics. The ruleset model is documented at <a class="reference" href="https://wiki.nftables.org/wiki-nftables/index.php/Main_Page">wiki.nftables.org</a>.</p>
+
+<p>make update-bundle creates a tar archive containing vmlinuz, initramfs.img.gz and the matching lib/modules release tree. On a running target, core7-update accepts a local bundle, an HTTPS bundle URL, or a kernel plus a separate initramfs:</p>
+<div class="command">core7-update /path/to/core7-update.tar.gz
 core7-update https://example.org/releases/core7-update.tar.gz
-core7-update /path/to/vmlinuz /path/to/initramfs.img.gz</pre>
-<p><code>core7-update</code> installs modules, runs <code>depmod</code> when available, backs up the existing ESP kernel/initramfs, updates the ESP and refreshes <code>/boot/vmlinuz</code>. It accepts only a vfat partition containing both <code>grub.cfg</code> and <code>EFI/BOOT</code>.</p>
-<div class="note warning"><strong>Operational rule.</strong> Keep a known-good boot bundle and verify the target disk before updating. The updater is deliberately conservative about ambiguous partitions.</div>
+core7-update /path/to/vmlinuz /path/to/initramfs.img.gz</div>
+<p>The updater installs modules, runs depmod when available, locates a vfat EFI partition containing both grub.cfg and EFI/BOOT, backs up the current kernel and initramfs, writes the new payload and refreshes /boot/vmlinuz. It refuses an ambiguous partition.</p>
 
-<h2 id="hardware" class="section">8. Hardware support matrix</h2>
-<table>
-<tr><th>Hardware family</th><th>Core7 preparation</th><th>Release proof still required</th></tr>
-<tr><td>NVMe, SATA, USB, VirtIO</td><td>Boot-critical kernel drivers built in.</td><td>Boot the generated media on the intended device.</td></tr>
-<tr><td>MMC/eMMC/SD</td><td>MMC, SDHCI, block and PCI support enabled.</td><td>Read/write test on the actual controller.</td></tr>
-<tr><td>Intel Wi-Fi</td><td><code>iwlwifi</code> driver and staged firmware path.</td><td>Association, DHCP, DNS and suspend/resume.</td></tr>
-<tr><td>Realtek / MediaTek / Atheros Wi-Fi</td><td>Kernel families, <code>iw</code>, wpa_supplicant and firmware staging.</td><td>Test each exact chipset and firmware revision.</td></tr>
-<tr><td>Intel / AMD GPU</td><td>i915, amdgpu and related firmware families staged.</td><td>Display, compositor/Wayland and resume test.</td></tr>
-<tr><td>Bluetooth</td><td>Kernel Bluetooth stack and vendor firmware families staged.</td><td>Pairing and reconnect test with target hardware.</td></tr>
-<tr><td>Audio</td><td>ALSA library, utilities and common kernel modules included.</td><td>Playback, capture and volume-control test.</td></tr>
-</table>
+<p>The generated root image should contain /lib/firmware with the locally staged driver files, /etc/ssl/certs/ca-certificates.crt, /etc/cpm/repositories, /etc/nftables.conf, /etc/wpa_supplicant.conf, the Core7 network front-end and the target update tool. The repository state used for this reference passed make check and make rootfs-image. That proves the build and image assembly path; it does not claim that every wireless, graphics or audio chipset has been tested on physical hardware.</p>
 
-<h2 id="trouble" class="section">9. Troubleshooting and release checklist</h2>
-<h3>Firmware is missing</h3>
-<pre>CORE7_FIRMWARE_SOURCE=/path/to/licensed/firmware make firmware
-find firmware/staged -maxdepth 2 -type f | head</pre>
-<p>Confirm that the source includes the driver-specific files and <code>regulatory.db</code>. The staging directory is ignored and must be supplied again on a clean build host.</p>
-<h3>Wi-Fi does not associate</h3>
-<ol>
-<li>Run <code>core7wifi list</code> and confirm that the interface exists.</li>
-<li>Run <code>core7wifi scan</code> and check rfkill state.</li>
-<li>Check the matching firmware directory and kernel module in <code>/lib/firmware</code> and <code>/lib/modules</code>.</li>
-<li>Use <code>core7wifi status</code> after association and inspect DHCP separately.</li>
-</ol>
-<h3>Before physical release</h3>
-<ol>
-<li>Run <code>make check</code> and build the final kernel/image from the same revision.</li>
-<li>Verify the firmware source and inspect the generated image's <code>/lib/firmware</code>.</li>
-<li>Boot UEFI and BIOS paths from spare media; verify keyboard, display and root detection.</li>
-<li>Test storage, Wi-Fi, DHCP/DNS, SSH, HTTPS, firewall, NTP, audio and reboot.</li>
-<li>Keep the release checksum and a rollback kernel/update bundle.</li>
-</ol>
-<div class="note success"><strong>Current repository verification.</strong> <code>make check</code> passes, <code>make rootfs-image</code> produces the ext4 image, and the image contains the staged firmware tree, CA bundle, CPM repository configuration, nftables configuration and network management tools.</div>
-<p class="footer">Core7 Platform Reference and Operations Guide · Revision 2026-12-07 · Source of truth: repository Makefiles, scripts and rootfs configuration.</p>
+<p>For a target release, build the image and kernel from one revision, record the output checksum, boot the media in the target's UEFI mode and, when required, its legacy BIOS mode, then check keyboard input, root detection, display output, storage read/write, Wi-Fi association, DHCP and DNS, SSH login, HTTPS certificate validation, firewall loading, SNTP, audio and reboot. Keep a known-good kernel and update bundle available before changing the installed ESP.</p>
+
+<p class="end">The implementation decisions in this document were checked against the Linux kernel firmware and IP sysctl documentation, the wpa_supplicant project documentation, the curl TLS and CA documentation, the OpenSSL documentation, the Netfilter nftables HOWTO, the Dropbear project page and the Toybox quick-start documentation. Source of truth: the Core7 repository Makefiles, scripts and rootfs configuration.</p>
 </body>
 </html>
