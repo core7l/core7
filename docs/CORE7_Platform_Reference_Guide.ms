@@ -152,6 +152,17 @@ Firmware is deliberately validated before image creation. A clean build host mus
 .H1 "Network and wireless"
 wpa_supplicant is the user-space WPA and IEEE 802.1X component. It asks the Linux wireless driver to scan and associate, performs the WPA/RSN handshake and keeps the connection state. Core7 includes the nl80211 path through iw, wpa_supplicant, wpa_cli and wpa_passphrase. The upstream project documentation is at https://www.w1.fi/wpa_supplicant/ and the developer documentation is at https://www.w1.fi/wpa_supplicant/devel/.
 
+.H2 "wpa_supplicant component model"
+The upstream architecture is reproduced below as a technical reference figure. It shows the control interface used by wpa_cli and graphical front ends, the event loop, the driver interface, the WPA/WPA2 and EAPOL state machines, the EAP methods and the kernel wireless driver boundary. In Core7, this model maps to the nl80211 path used by iw and the wpa_supplicant service started from /etc/rc.
+
+.sp .2v
+.PSPIC -C docs/assets/wpa-supplicant-architecture.eps 6.15i
+.sp .1v
+.ce 1
+\fI Figure 1. wpa_supplicant architecture and driver boundary. Source: https://www.w1.fi/wpa_supplicant/devel/ \fR
+.sp .35v
+The figure is included to make the integration boundary explicit: Core7 does not implement WPA state machines itself; it configures and supervises the upstream supplicant, while the kernel supplies the device driver and nl80211 interface.
+
 The installed front-end stores network configuration in /etc/wpa_supplicant.conf:
 .CODE "core7wifi list"
 .CODE "core7wifi scan"

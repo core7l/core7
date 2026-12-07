@@ -13,6 +13,9 @@ p { margin: 0 0 12pt; }
 .meta { border-top: 1px solid #c5d4df; color: #52606d; margin-top: 28pt; padding-top: 10pt; }
 .command { background: #f4f7f9; border-left: 3px solid #3b82a0; font-family: monospace; margin: 9pt 0 13pt; padding: 7pt 10pt; white-space: pre-wrap; }
 .reference { color: #1f4e79; overflow-wrap: anywhere; }
+figure { margin: 18pt 0 20pt; text-align: center; }
+figure img { background: #fff; border: 1px solid #c5d4df; max-width: 100%; width: 100%; }
+figcaption { color: #52606d; font-size: 8.5pt; line-height: 1.4; margin-top: 7pt; }
 .end { color: #52606d; font-size: 8.5pt; margin-top: 20pt; }
 </style>
 </head>
@@ -44,6 +47,11 @@ make update-bundle</div>
 QEMU_BIOS=/path/to/OVMF_CODE.fd scripts/run-qemu.sh</div>
 
 <p>Wireless operation follows the Linux nl80211 model. wpa_supplicant is the user-space WPA and IEEE 802.1X component; it asks the kernel driver to scan and associate, performs the WPA/RSN handshake and keeps the connection state. This is why the image includes both the driver families and iw, wpa_supplicant, wpa_cli and wpa_passphrase. The upstream project documentation is at <a class="reference" href="https://www.w1.fi/wpa_supplicant/">w1.fi/wpa_supplicant</a> and its developer documentation is at <a class="reference" href="https://www.w1.fi/wpa_supplicant/devel/">w1.fi/wpa_supplicant/devel</a>.</p>
+
+<figure>
+  <img src="assets/wpa-supplicant-architecture.png" alt="wpa_supplicant architecture showing the control interface, event loop, WPA and EAPOL state machines, EAP methods, driver interface and kernel network device driver">
+  <figcaption>Figure 1. wpa_supplicant architecture and driver boundary. Source: <a class="reference" href="https://www.w1.fi/wpa_supplicant/devel/">w1.fi/wpa_supplicant/devel</a>. Core7 supervises this upstream component through its nl80211 interface rather than reimplementing WPA state machines.</figcaption>
+</figure>
 
 <p>The Core7 front-end stores network configuration in /etc/wpa_supplicant.conf and exposes the following target commands:</p>
 <div class="command">core7wifi list
