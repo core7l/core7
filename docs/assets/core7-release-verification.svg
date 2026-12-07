@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1450" height="790" viewBox="0 0 1450 790">
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M0,0 L12,6 L0,12 z" fill="#3b6f8f"/>
+    </marker>
+    <style>
+      .title { font: 700 32px Arial, sans-serif; fill: #102a43; }
+      .subtitle { font: 18px Arial, sans-serif; fill: #52606d; }
+      .label { font: 700 20px Arial, sans-serif; fill: #102a43; }
+      .small { font: 16px Arial, sans-serif; fill: #334e68; }
+      .tiny { font: 14px Arial, sans-serif; fill: #52606d; }
+      .stage { fill: #f5f9fc; stroke: #3b6f8f; stroke-width: 2; rx: 12; }
+      .test { fill: #ffffff; stroke: #829ab1; stroke-width: 1.7; rx: 10; }
+      .evidence { fill: #eef6f2; stroke: #4f8a68; stroke-width: 2; rx: 11; }
+      .path { fill: none; stroke: #3b6f8f; stroke-width: 2.6; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect width="1450" height="790" fill="#ffffff"/>
+  <text x="60" y="58" class="title">Core7 release verification map</text>
+  <text x="60" y="88" class="subtitle">Evidence is collected in layers: source checks, image inspection, emulation and hardware bring-up</text>
+
+  <rect x="510" y="135" width="430" height="115" class="stage"/>
+  <text x="725" y="180" text-anchor="middle" class="label">One repository revision</text>
+  <text x="725" y="214" text-anchor="middle" class="small">kernel · rootfs · ports · firmware input</text>
+  <path d="M725 250 V315" class="path"/>
+
+  <rect x="70" y="315" width="300" height="190" class="test"/>
+  <text x="220" y="360" text-anchor="middle" class="label">make check</text>
+  <text x="220" y="396" text-anchor="middle" class="small">toolchain and compat</text>
+  <text x="220" y="424" text-anchor="middle" class="small">ports and shell syntax</text>
+  <text x="220" y="452" text-anchor="middle" class="small">kernel profile + QEMU</text>
+  <path d="M370 410 H465" class="path"/>
+
+  <rect x="465" y="315" width="300" height="190" class="test"/>
+  <text x="615" y="360" text-anchor="middle" class="label">make rootfs-image</text>
+  <text x="615" y="396" text-anchor="middle" class="small">ownership and modes</text>
+  <text x="615" y="424" text-anchor="middle" class="small">firmware + CA bundle</text>
+  <text x="615" y="452" text-anchor="middle" class="small">network/security tools</text>
+  <path d="M765 410 H860" class="path"/>
+
+  <rect x="860" y="315" width="300" height="190" class="test"/>
+  <text x="1010" y="360" text-anchor="middle" class="label">QEMU boot</text>
+  <text x="1010" y="396" text-anchor="middle" class="small">kernel + initramfs</text>
+  <text x="1010" y="424" text-anchor="middle" class="small">Keel + root pivot</text>
+  <text x="1010" y="452" text-anchor="middle" class="small">console and network path</text>
+  <path d="M1160 410 H1255" class="path"/>
+
+  <rect x="1255" y="315" width="145" height="190" class="evidence"/>
+  <text x="1327" y="360" text-anchor="middle" class="label">Evidence</text>
+  <text x="1327" y="399" text-anchor="middle" class="small">logs</text>
+  <text x="1327" y="427" text-anchor="middle" class="small">checksums</text>
+  <text x="1327" y="455" text-anchor="middle" class="small">artifacts</text>
+
+  <path d="M725 250 V560" class="path"/>
+  <rect x="70" y="560" width="1330" height="145" class="stage"/>
+  <text x="100" y="600" class="label">Physical release gate</text>
+  <text x="100" y="638" class="small">UEFI/BIOS · keyboard · display · storage · Wi-Fi · DHCP/DNS · SSH · HTTPS · firewall · SNTP · audio · reboot</text>
+  <text x="100" y="674" class="tiny">Retain spare media, previous kernel, update bundle and the recorded checksum before changing the installed ESP.</text>
+</svg>

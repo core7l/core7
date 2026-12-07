@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="820" viewBox="0 0 1500 820">
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M0,0 L12,6 L0,12 z" fill="#3b6f8f"/>
+    </marker>
+    <style>
+      .title { font: 700 32px Arial, sans-serif; fill: #102a43; }
+      .subtitle { font: 18px Arial, sans-serif; fill: #52606d; }
+      .label { font: 700 19px Arial, sans-serif; fill: #102a43; }
+      .small { font: 15px Arial, sans-serif; fill: #334e68; }
+      .tiny { font: 13px Arial, sans-serif; fill: #52606d; }
+      .input { fill: #f8f4ed; stroke: #b7791f; stroke-width: 2; rx: 11; }
+      .stage { fill: #f5f9fc; stroke: #3b6f8f; stroke-width: 2; rx: 11; }
+      .out { fill: #eef6f2; stroke: #4f8a68; stroke-width: 2; rx: 11; }
+      .safe { fill: #ffffff; stroke: #829ab1; stroke-width: 1.6; rx: 9; }
+      .path { fill: none; stroke: #3b6f8f; stroke-width: 2.5; marker-end: url(#arrow); }
+      .dashed { fill: none; stroke: #829ab1; stroke-width: 2; stroke-dasharray: 7 6; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect width="1500" height="820" fill="#ffffff"/>
+  <text x="60" y="58" class="title">Core7 kernel and ESP update lifecycle</text>
+  <text x="60" y="88" class="subtitle">The update tool stages modules first, identifies the Core7 ESP by content and keeps a rollback copy</text>
+
+  <rect x="60" y="145" width="300" height="160" class="input"/>
+  <text x="210" y="188" text-anchor="middle" class="label">Update input</text>
+  <text x="210" y="224" text-anchor="middle" class="small">local bundle or HTTPS URL</text>
+  <text x="210" y="252" text-anchor="middle" class="small">vmlinuz + optional initramfs</text>
+  <text x="210" y="284" text-anchor="middle" class="tiny">curl preferred; wget fallback</text>
+  <path d="M360 225 H445" class="path"/>
+
+  <rect x="445" y="145" width="300" height="160" class="stage"/>
+  <text x="595" y="188" text-anchor="middle" class="label">core7-update</text>
+  <text x="595" y="224" text-anchor="middle" class="small">download/copy into temp dir</text>
+  <text x="595" y="252" text-anchor="middle" class="small">unpack tar + validate vmlinuz</text>
+  <text x="595" y="284" text-anchor="middle" class="tiny">refuse missing payload</text>
+  <path d="M745 225 H830" class="path"/>
+
+  <rect x="830" y="145" width="280" height="160" class="stage"/>
+  <text x="970" y="188" text-anchor="middle" class="label">Module installation</text>
+  <text x="970" y="224" text-anchor="middle" class="small">/lib/modules/&lt;release&gt;</text>
+  <text x="970" y="252" text-anchor="middle" class="small">depmod when available</text>
+  <text x="970" y="284" text-anchor="middle" class="tiny">before the next boot</text>
+  <path d="M1110 225 H1195" class="path"/>
+
+  <rect x="1195" y="145" width="245" height="160" class="stage"/>
+  <text x="1317" y="188" text-anchor="middle" class="label">ESP discovery</text>
+  <text x="1317" y="224" text-anchor="middle" class="small">vfat candidate</text>
+  <text x="1317" y="252" text-anchor="middle" class="small">grub.cfg + EFI/BOOT</text>
+  <text x="1317" y="284" text-anchor="middle" class="tiny">no blind disk guess</text>
+
+  <path d="M1317 305 V382" class="path"/>
+  <rect x="60" y="382" width="1380" height="270" class="stage"/>
+  <text x="90" y="422" class="label">Payload replacement</text>
+
+  <rect x="105" y="465" width="260" height="105" class="safe"/>
+  <text x="235" y="505" text-anchor="middle" class="label">Back up current files</text>
+  <text x="235" y="536" text-anchor="middle" class="small">vmlinuz.bak</text>
+  <text x="235" y="558" text-anchor="middle" class="small">core7.initrd.bak</text>
+  <path d="M365 518 H465" class="path"/>
+
+  <rect x="465" y="465" width="260" height="105" class="safe"/>
+  <text x="595" y="505" text-anchor="middle" class="label">Write ESP payload</text>
+  <text x="595" y="536" text-anchor="middle" class="small">/vmlinuz</text>
+  <text x="595" y="558" text-anchor="middle" class="small">/core7.initrd</text>
+  <path d="M725 518 H825" class="path"/>
+
+  <rect x="825" y="465" width="260" height="105" class="safe"/>
+  <text x="955" y="505" text-anchor="middle" class="label">Refresh live copy</text>
+  <text x="955" y="536" text-anchor="middle" class="small">/boot/vmlinuz</text>
+  <text x="955" y="558" text-anchor="middle" class="small">sync before exit</text>
+  <path d="M1085 518 H1185" class="path"/>
+
+  <rect x="1185" y="465" width="190" height="105" class="out"/>
+  <text x="1280" y="505" text-anchor="middle" class="label">Reboot</text>
+  <text x="1280" y="536" text-anchor="middle" class="small">GRUB loads new</text>
+  <text x="1280" y="558" text-anchor="middle" class="small">kernel/initrd</text>
+  <path d="M1317 652 V714 H235 V570" class="dashed"/>
+  <text x="90" y="705" class="tiny">Rollback preparation: retain the previous ESP kernel and initramfs before replacing the active files.</text>
+</svg>
