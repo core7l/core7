@@ -5,6 +5,8 @@
 #   core7-update vmlinuz [initramfs]
 #   core7-update core7-update.tar.gz
 #   core7-update https://example.invalid/core7-update.tar.gz
+#   core7-update rollback
+#   core7-update status
 #
 # A bundle is a tar archive containing vmlinuz, initramfs.img.gz and an
 # optional lib/modules/<release> tree (produced by "make update-bundle").
@@ -14,6 +16,8 @@ usage()
 {
 	cat >&2 <<'EOF'
 usage: core7-update <vmlinuz|bundle.tar.gz|URL> [initramfs]
+       core7-update rollback
+       core7-update status
 EOF
 	exit 2
 }
@@ -29,6 +33,7 @@ TMPDIR=$(mktemp -d /tmp/core7-update.XXXXXX)
 MNT="$TMPDIR/esp"
 MOUNTED=0
 PUBLIC_KEY=/etc/core7/update.pub
+BOOT_BACKUP=/boot/vmlinuz.previous
 
 cleanup()
 {
@@ -112,6 +117,80 @@ find_esp()
 	return 1
 }
 
+rollback()
+{
+	restored=0
+	if [ -f "$BOOT_BACKUP" ]; then
+		cp -f "$BOOT_BACKUP" /boot/vmlinuz
+		chmod 0644 /boot/vmlinuz
+		printf 'core7-update: restored /boot/vmlinuz\n'
+		restored=1
+	fi
+	if ESP_DEV=$(find_esp); then
+		if [ -f "$MNT/vmlinuz.bak" ]; then
+			cp -f "$MNT/vmlinuz.bak" "$MNT/.vmlinuz.rollback.$$"
+			sync
+			mv -f "$MNT/.vmlinuz.rollback.$$" "$MNT/vmlinuz"
+			printf 'core7-update: restored ESP kernel\n'
+			restored=1
+		fi
+		if [ -f "$MNT/core7.initrd.bak" ]; then
+			cp -f "$MNT/core7.initrd.bak" \
+			    "$MNT/.core7.initrd.rollback.$$"
+			sync
+			mv -f "$MNT/.core7.initrd.rollback.$$" \
+			    "$MNT/core7.initrd"
+			printf 'core7-update: restored ESP initramfs\n'
+			restored=1
+		fi
+	else
+		printf 'core7-update: no EFI System Partition found; ' \
+		    'skipped ESP restore\n' >&2
+	fi
+	for previous in /lib/modules/.*.previous; do
+		[ -d "$previous" ] || continue
+		name=${previous##*/.}
+		name=${name%.previous}
+		if [ -d "/lib/modules/$name" ]; then
+			rm -rf "/lib/modules/.$name.failed"
+			mv "/lib/modules/$name" "/lib/modules/.$name.failed"
+		fi
+		mv "$previous" "/lib/modules/$name"
+		if command -v depmod >/dev/null 2>&1; then
+			depmod "$name" >/dev/null 2>&1 || true
+		fi
+		printf 'core7-update: restored modules for %s\n' "$name"
+		restored=1
+	done
+	sync
+	if [ "$restored" != 1 ]; then
+		printf 'core7-update: no previous update is available to roll back\n' >&2
+		exit 1
+	fi
+	printf 'core7-update: rollback complete; reboot to use the previous kernel\n'
+}
+
+status()
+{
+	if [ -f "$BOOT_BACKUP" ]; then
+		printf 'rollback: available\n'
+	else
+		printf 'rollback: unavailable (no previous kernel)\n'
+	fi
+	printf 'running: %s\n' "$(uname -r 2>/dev/null || echo unknown)"
+}
+
+case "$SRC" in
+rollback|--rollback)
+	rollback
+	exit 0
+	;;
+status|--status)
+	status
+	exit 0
+	;;
+esac
+
 # Turn a bundle into a directory holding vmlinuz, initramfs.img.gz and
 # lib/modules.  A plain kernel file is wrapped in the same layout.
 PAYLOAD="$TMPDIR/payload"
@@ -194,6 +273,9 @@ if [ -f "$PAYLOAD/initramfs.img.gz" ]; then
 fi
 
 mkdir -p /boot
+if [ -f /boot/vmlinuz ]; then
+	cp -f /boot/vmlinuz "$BOOT_BACKUP"
+fi
 cp -f "$PAYLOAD/vmlinuz" /boot/vmlinuz
 chmod 0644 /boot/vmlinuz
 

@@ -1,7 +1,9 @@
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <sys/socket.h>
 
 #include <errno.h>
+#include <fcntl.h>
 #include <fts.h>
 #include <pwd.h>
 #include <grp.h>
@@ -297,6 +299,15 @@ test_misc(void)
 	CHECK(getprogname() != NULL && getprogname()[0] != '\0');
 	CHECK(pledge("stdio rpath", NULL) == 0);
 	CHECK(unveil("/tmp", "rw") == 0);
+	errno = 0;
+	CHECK(fork() == -1 && errno == EPERM);
+	errno = 0;
+	CHECK(kill(getpid(), 0) == -1 && errno == EPERM);
+	errno = 0;
+	CHECK(socket(AF_INET, SOCK_DGRAM, 0) == -1 && errno == EPERM);
+	errno = 0;
+	CHECK(open("/tmp/core7-pledge-test", O_WRONLY | O_CREAT, 0600) == -1 &&
+	    errno == EPERM);
 	s = getbsize(&hdr, &blk);
 	CHECK(s != NULL && hdr > 0 && blk > 0);
 }

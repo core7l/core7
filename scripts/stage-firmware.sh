@@ -99,3 +99,12 @@ fi
 
 printf 'stage-firmware: staged %s (%s)\n' "$DEST" \
     "$(du -sh "$DEST" | cut -f1)"
+
+# Record what was staged so two machines can be compared without shipping the
+# blobs in the source tree.
+(
+	cd "$DEST"
+	find . -type f ! -name MANIFEST.sha256 -exec sha256sum {} + |
+	    LC_ALL=C sort -k2 > MANIFEST.sha256
+)
+printf 'stage-firmware: wrote %s/MANIFEST.sha256\n' "$DEST"

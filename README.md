@@ -22,6 +22,7 @@ Usage:
   make check
   scripts/sync-openbsd.sh        # fetch upstream sources for ports/
   scripts/sync-fastfetch.sh      # fetch fastfetch for ports/fastfetch
+  make sources                   # fetch pinned network/TLS/SSH/audio sources
   make ports                    # build every synced port
   make kernel                   # build Linux 6.6.21 and install its modules
   make kernel-profile           # audit the embedded kernel config
@@ -49,6 +50,28 @@ Package manager:
   /var/cache/cpm/packages as disposable archive cache. `make release` builds
   packages in /tmp, creates SHA256SUMS and uploads INDEX plus all .cpm files
   to the core7-packages GitHub Release. See src/pkg/README.md for the format.
+
+Reproducibility:
+
+  Every fetched source tree is pinned by URL, release/commit and SHA-256.
+  `make sources` fetches the network, TLS, SSH, firewall, Wi-Fi and audio
+  ports; the OpenBSD, Toybox, Linux and fastfetch trees use the existing
+  scripts/sync-*.sh helpers. `make check` reports any tree that is missing
+  instead of silently skipping it. Vendor firmware is deliberately staged
+  outside the repository; scripts/stage-firmware.sh writes a
+  MANIFEST.sha256 so two staging trees can be compared before an image is
+  released.
+
+Security:
+
+  `pledge()` now installs a seccomp-bpf filter for the promises that map to
+  syscalls or syscall arguments (exec, proc, id, wpath/cpath, chown/fattr,
+  inet/unix/route sockets, settime and module/mount operations). `unveil()`
+  records paths and applies a Landlock ruleset when a program locks the veil
+  with `unveil(NULL, NULL)`. Promises that depend on path contents (rpath,
+  getpw, tty) remain advisory because seccomp cannot inspect string
+  arguments; kernels without Landlock fall back to the old permissive
+  behaviour.
 
 Boot image:
 

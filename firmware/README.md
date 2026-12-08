@@ -10,6 +10,9 @@ CORE7_FIRMWARE_DIR=/path/to/firmware make iso
 ```
 
 The contents are copied to `/lib/firmware` in the persistent ext4 root image.
+`scripts/stage-firmware.sh` writes `firmware/staged/MANIFEST.sha256` after a
+successful staging run, so two machines can be compared before an image is
+published.
 The kernel must also contain the corresponding driver, either built in or as a
 module loaded by the future hardware manager. Typical examples are:
 

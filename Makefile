@@ -10,7 +10,7 @@ PORTS := $(notdir $(patsubst %/Makefile,%,$(wildcard $(OS_ROOT)/ports/*/Makefile
 
 .PHONY: all check compat ports cpm packages release install-cpm \
 	install-packages init shell installer base-ports firmware rootfs-image \
-	initramfs esp-image update-bundle \
+	initramfs esp-image update-bundle sources \
 	bios-image core7resize core7bios core7user install-media disk-image iso checksums \
 	kernel kernel-profile runtimes \
 	libffi pcre2 zlib glib wayland \
@@ -67,6 +67,8 @@ check: compat
 			echo "ports: $$p source not synced (run scripts/sync-openbsd.sh)"; \
 		fi; \
 	done
+	@$(OS_ROOT)/scripts/sync-port-sources.sh --check || \
+		echo "ports: hardware source not synced (run make sources)"
 	@test -f $(OS_ROOT)/boot/vmlinuz && echo "kernel: OK ($(OS_ROOT)/boot/vmlinuz)"
 	$(OS_ROOT)/scripts/check-kernel-profile.sh $(OS_ROOT)/boot/vmlinuz
 	@command -v qemu-system-x86_64 >/dev/null && echo "qemu: OK"
@@ -76,6 +78,9 @@ qemu-smoke: initramfs
 
 kernel-profile:
 	$(OS_ROOT)/scripts/check-kernel-profile.sh $(OS_ROOT)/boot/vmlinuz
+
+sources:
+	$(OS_ROOT)/scripts/sync-port-sources.sh
 
 linux:
 	$(OS_ROOT)/scripts/sync-linux.sh --check || \
