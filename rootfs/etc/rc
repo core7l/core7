@@ -2,6 +2,14 @@
 
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin
 export HOME=/root
+mkdir -p /run/core7
+boot_log=/run/core7/boot.log
+log_event()
+{
+	printf '%s\n' "$*" >>"$boot_log"
+	printf '%s\n' "$*"
+}
+
 printf 'Core7 userspace ready\n'
 [ -f /etc/motd ] && cat /etc/motd
 if [ -r /etc/hostname ]; then
@@ -49,16 +57,32 @@ fi
 # after this shell exits and hands control to the login shell.
 trap '' HUP
 
-if [ "${CORE7_FIREWALL:-1}" = 1 ] && [ -x /sbin/nft ] && [ -f /etc/nftables.conf ]; then
-	/sbin/nft -f /etc/nftables.conf >/dev/null 2>&1 || true
+firewall_ok=1
+if [ "${CORE7_FIREWALL:-1}" = 1 ]; then
+	if [ ! -x /sbin/nft ] || [ ! -f /etc/nftables.conf ]; then
+		firewall_ok=0
+		log_event 'firewall: nftables or policy is missing; network services disabled'
+	elif /sbin/nft -f /etc/nftables.conf >/dev/null 2>&1; then
+		log_event 'firewall: active'
+	else
+		firewall_ok=0
+		log_event 'firewall: policy load failed; network services disabled'
+	fi
+else
+	log_event 'firewall: explicitly disabled by CORE7_FIREWALL=0'
 fi
 
-if [ "${CORE7_SSH:-1}" = 1 ] && [ -x /usr/sbin/dropbear ]; then
+if [ "$firewall_ok" = 1 ] && [ "${CORE7_SSH:-1}" = 1 ] &&
+    [ -x /usr/sbin/dropbear ]; then
 	mkdir -p /etc/dropbear
 	if [ ! -f /etc/dropbear/dropbear_ed25519_host_key ] && [ -x /usr/bin/dropbearkey ]; then
 		/usr/bin/dropbearkey -t ed25519 -f /etc/dropbear/dropbear_ed25519_host_key >/dev/null 2>&1 || true
 	fi
-	/usr/sbin/dropbear -R >/dev/null 2>&1 || true
+	if /usr/sbin/dropbear -R >/dev/null 2>&1; then
+		log_event 'ssh: dropbear started'
+	else
+		log_event 'ssh: dropbear failed to start'
+	fi
 fi
 
 # Bring up wireless interfaces with wpa_supplicant when a configuration is
@@ -68,7 +92,8 @@ is_wireless() {
 	[ -d "/sys/class/net/$1/wireless" ] || [ -d "/sys/class/net/$1/phy80211" ]
 }
 
-if [ "${CORE7_WIFI:-1}" = 1 ] && [ -x /sbin/wpa_supplicant ] &&
+if [ "$firewall_ok" = 1 ] && [ "${CORE7_WIFI:-1}" = 1 ] &&
+    [ -x /sbin/wpa_supplicant ] &&
     [ -f /etc/wpa_supplicant.conf ]; then
 	if command -v rfkill >/dev/null 2>&1; then
 		rfkill unblock wifi >/dev/null 2>&1 || true
@@ -83,7 +108,8 @@ if [ "${CORE7_WIFI:-1}" = 1 ] && [ -x /sbin/wpa_supplicant ] &&
 	done
 fi
 
-if [ "${CORE7_NETWORK:-1}" = 1 ] && [ -x /bin/dhcp ]; then
+if [ "$firewall_ok" = 1 ] && [ "${CORE7_NETWORK:-1}" = 1 ] &&
+    [ -x /bin/dhcp ]; then
 	for netdev in /sys/class/net/*; do
 		iface=${netdev##*/}
 		case "$iface" in
@@ -116,15 +142,24 @@ if [ "${CORE7_NETWORK:-1}" = 1 ] && [ -x /bin/dhcp ]; then
 	done
 fi
 
-if [ "${CORE7_NTP:-1}" = 1 ] && [ -x /bin/sntp ]; then
+if [ "$firewall_ok" = 1 ] && [ "${CORE7_NTP:-1}" = 1 ] && [ -x /bin/sntp ]; then
 	(
 		/bin/sleep 5
 		attempt=0
+		synced=0
 		while [ "$attempt" -lt 6 ]; do
 			/bin/sntp -s -q \
-			    "${CORE7_NTP_SERVER:-pool.ntp.org}" && break
+			    "${CORE7_NTP_SERVER:-pool.ntp.org}" && {
+				synced=1
+				break
+			}
 			/bin/sleep 5
 			attempt=$((attempt + 1))
 		done
+		if [ "$synced" = 1 ]; then
+			log_event 'ntp: synchronized'
+		else
+			log_event 'ntp: synchronization failed after retries'
+		fi
 	) >/dev/null 2>&1 &
 fi

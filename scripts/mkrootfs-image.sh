@@ -8,6 +8,8 @@ ROOTFS=${ROOTFS:-"$OS_ROOT/rootfs"}
 OUT=${1:-"$OS_ROOT/build/core7-rootfs.ext4"}
 SIZE_MB=${CORE7_ROOTFS_SIZE_MB:-768}
 FIRMWARE_DIR=${CORE7_FIRMWARE_DIR:-"$OS_ROOT/firmware/staged"}
+UPDATE_PUBLIC_KEY=${CORE7_UPDATE_PUBLIC_KEY:-}
+CPM_PUBLIC_KEY=${CPM_REPOSITORY_PUBLIC_KEY:-}
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/core7-rootfs.XXXXXX")
 TEMP="$OUT.tmp.$$"
 TAR="$OUT.tmp.$$.tar"
@@ -24,6 +26,24 @@ command -v mkfs.ext4 >/dev/null 2>&1 || {
 
 mkdir -p "$STAGE/packages" "$(dirname -- "$OUT")"
 cp -a "$ROOTFS"/. "$STAGE"/
+if [ -n "$UPDATE_PUBLIC_KEY" ]; then
+	[ -f "$UPDATE_PUBLIC_KEY" ] || {
+		printf 'mkrootfs-image: update public key not found: %s\n' \
+		    "$UPDATE_PUBLIC_KEY" >&2
+		exit 1
+	}
+	install -d "$STAGE/etc/core7"
+	install -m 0644 "$UPDATE_PUBLIC_KEY" "$STAGE/etc/core7/update.pub"
+fi
+if [ -n "$CPM_PUBLIC_KEY" ]; then
+	[ -f "$CPM_PUBLIC_KEY" ] || {
+		printf 'mkrootfs-image: CPM repository public key not found: %s\n' \
+		    "$CPM_PUBLIC_KEY" >&2
+		exit 1
+	}
+	install -d "$STAGE/etc/cpm"
+	install -m 0644 "$CPM_PUBLIC_KEY" "$STAGE/etc/cpm/repository.pub"
+fi
 # Firmware is deliberately staged from an explicit directory. Distribution
 # firmware has separate licensing and hardware coverage, so it must not be
 # silently copied from the build host.

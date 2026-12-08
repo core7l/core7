@@ -28,6 +28,7 @@ INITRD_SRC=${2:-}
 TMPDIR=$(mktemp -d /tmp/core7-update.XXXXXX)
 MNT="$TMPDIR/esp"
 MOUNTED=0
+PUBLIC_KEY=/etc/core7/update.pub
 
 cleanup()
 {
@@ -65,6 +66,35 @@ fetch()
 	esac
 }
 
+verify_bundle()
+{
+	[ -f "$PAYLOAD/manifest" ] && [ -f "$PAYLOAD/manifest.sig" ] || {
+		printf 'core7-update: signed manifest is missing from the bundle\n' >&2
+		exit 1
+	}
+	[ -r "$PUBLIC_KEY" ] || {
+		printf 'core7-update: trusted update key is missing: %s\n' "$PUBLIC_KEY" >&2
+		exit 1
+	}
+	command -v openssl >/dev/null 2>&1 || {
+		printf 'core7-update: openssl is required for signed updates\n' >&2
+		exit 1
+	}
+	openssl dgst -sha256 -verify "$PUBLIC_KEY" \
+	    -signature "$PAYLOAD/manifest.sig" "$PAYLOAD/manifest" \
+	    >/dev/null 2>&1 || {
+		printf 'core7-update: bundle signature verification failed\n' >&2
+		exit 1
+	}
+	(
+		cd "$PAYLOAD"
+		sha256sum -c manifest >/dev/null
+	) || {
+		printf 'core7-update: bundle checksum verification failed\n' >&2
+		exit 1
+	}
+}
+
 find_esp()
 {
 	mkdir -p "$MNT"
@@ -96,8 +126,16 @@ case "$SRC" in
 	tar -xaf "$TMPDIR/bundle" -C "$PAYLOAD"
 	;;
 *)
+	if [ "${CORE7_ALLOW_UNSIGNED_UPDATE:-0}" != 1 ]; then
+		printf 'core7-update: unsigned file updates are disabled; use a signed bundle\n' >&2
+		exit 1
+	fi
 	fetch "$SRC" "$PAYLOAD/vmlinuz"
 	;;
+esac
+
+case "$SRC" in
+*.tar.gz|*.tgz|*.tar.xz|*.tar) verify_bundle ;;
 esac
 
 [ -f "$PAYLOAD/vmlinuz" ] || {
@@ -119,8 +157,18 @@ if [ -d "$PAYLOAD/lib/modules" ]; then
 	for release in "$PAYLOAD"/lib/modules/*; do
 		[ -d "$release" ] || continue
 		name=${release##*/}
-		rm -rf "/lib/modules/$name"
-		cp -a "$release" "/lib/modules/$name"
+		staged="/lib/modules/.${name}.new.$$"
+		previous="/lib/modules/.${name}.previous"
+		rm -rf "$staged" "$previous"
+		cp -a "$release" "$staged"
+		if [ -d "/lib/modules/$name" ]; then
+			mv "/lib/modules/$name" "$previous"
+		fi
+		if ! mv "$staged" "/lib/modules/$name"; then
+			[ -d "$previous" ] && mv "$previous" "/lib/modules/$name"
+			printf 'core7-update: could not activate modules for %s\n' "$name" >&2
+			exit 1
+		fi
 		if command -v depmod >/dev/null 2>&1; then
 			depmod "$name" >/dev/null 2>&1 || true
 		fi
@@ -134,11 +182,15 @@ ESP_DEV=$(find_esp) || {
 }
 
 [ -f "$MNT/vmlinuz" ] && cp -f "$MNT/vmlinuz" "$MNT/vmlinuz.bak"
-cp -f "$PAYLOAD/vmlinuz" "$MNT/vmlinuz"
+cp -f "$PAYLOAD/vmlinuz" "$MNT/.vmlinuz.new.$$"
+sync
+mv -f "$MNT/.vmlinuz.new.$$" "$MNT/vmlinuz"
 if [ -f "$PAYLOAD/initramfs.img.gz" ]; then
 	[ -f "$MNT/core7.initrd" ] &&
 	    cp -f "$MNT/core7.initrd" "$MNT/core7.initrd.bak"
-	cp -f "$PAYLOAD/initramfs.img.gz" "$MNT/core7.initrd"
+	cp -f "$PAYLOAD/initramfs.img.gz" "$MNT/.core7.initrd.new.$$"
+	sync
+	mv -f "$MNT/.core7.initrd.new.$$" "$MNT/core7.initrd"
 fi
 
 mkdir -p /boot

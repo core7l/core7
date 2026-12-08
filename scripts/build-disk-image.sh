@@ -12,6 +12,7 @@ BIOS_BOOT_IMAGE=${BIOS_BOOT_IMAGE:-"$OS_ROOT/build/core7-bios-boot.img"}
 BIOS_CORE_IMAGE=${BIOS_CORE_IMAGE:-"$OS_ROOT/build/core7-bios-core.img"}
 OUT=${1:-"$OS_ROOT/build/core7-uefi.img"}
 DISK_SIZE_MB=${CORE7_DISK_SIZE_MB:-2048}
+SYS_SIZE_MB=${CORE7_SYS_SIZE_MB:-${CORE7_ROOTFS_SIZE_MB:-768}}
 LAYOUT=$(mktemp "${TMPDIR:-/tmp}/core7-layout.XXXXXX")
 TEMP="$OUT.tmp.$$"
 trap 'rm -f "$LAYOUT" "$TEMP"' EXIT HUP INT TERM
@@ -27,7 +28,7 @@ done
 mkdir -p "$(dirname -- "$OUT")"
 truncate -s "${DISK_SIZE_MB}M" "$TEMP"
 "$PARTITIONER" --create-standard --esp-size 512 \
-	--core7-sys-size 512 --quiet "$TEMP" >"$LAYOUT"
+	--core7-sys-size "$SYS_SIZE_MB" --quiet "$TEMP" >"$LAYOUT"
 esp_start=$(sed -n 's/^CORE7_PART1_START=//p' "$LAYOUT")
 bios_start=$(sed -n 's/^CORE7_PART2_START=//p' "$LAYOUT")
 root_start=$(sed -n 's/^CORE7_PART3_START=//p' "$LAYOUT")

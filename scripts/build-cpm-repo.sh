@@ -17,7 +17,7 @@ mkdir -p "$(dirname -- "$REPO")"
 TEMP=$(mktemp -d "${REPO}.tmp.XXXXXX")
 trap 'rm -rf "$TEMP"' EXIT HUP INT TERM
 
-printf '# core7 cpm repository\n# name version archive size\n' > "$TEMP/INDEX"
+printf '# core7 cpm repository\n# name version archive size sha256\n' > "$TEMP/INDEX"
 PACKAGE_COUNT=0
 for port in $PORTS; do
 	if grep -Eq '^NO_PACKAGE[[:space:]]*=[[:space:]]*yes[[:space:]]*$' \
@@ -30,7 +30,8 @@ for port in $PORTS; do
 	archive="$TEMP/$port-$VERSION.cpm"
 	"$CPM" pack "$port" "$VERSION" "$stage" "$archive"
 	size=$(wc -c < "$archive")
-	printf '%s %s %s %s\n' "$port" "$VERSION" "$(basename -- "$archive")" "$size" \
+	digest=$(sha256sum "$archive" | awk '{print $1}')
+	printf '%s %s %s %s %s\n' "$port" "$VERSION" "$(basename -- "$archive")" "$size" "$digest" \
 		>> "$TEMP/INDEX"
 	PACKAGE_COUNT=$((PACKAGE_COUNT + 1))
 	rm -rf "$stage"
@@ -38,4 +39,19 @@ done
 rm -rf "$REPO"
 mv "$TEMP" "$REPO"
 trap - EXIT HUP INT TERM
+
+if [ -n "${CPM_SIGNING_KEY:-}" ]; then
+	command -v openssl >/dev/null 2>&1 || {
+		printf 'build-cpm-repo: openssl is required to sign INDEX\n' >&2
+		exit 1
+	}
+	[ -f "$CPM_SIGNING_KEY" ] || {
+		printf 'build-cpm-repo: signing key not found: %s\n' "$CPM_SIGNING_KEY" >&2
+		exit 1
+	}
+	openssl dgst -sha256 -sign "$CPM_SIGNING_KEY" \
+		-out "$REPO/INDEX.sig" "$REPO/INDEX"
+else
+	printf 'build-cpm-repo: warning: INDEX is unsigned; set CPM_SIGNING_KEY for release output\n' >&2
+fi
 printf 'build-cpm-repo: wrote %s packages to %s\n' "$PACKAGE_COUNT" "$REPO"

@@ -14,7 +14,7 @@ PORTS := $(notdir $(patsubst %/Makefile,%,$(wildcard $(OS_ROOT)/ports/*/Makefile
 	bios-image core7resize core7bios core7user install-media disk-image iso checksums \
 	kernel kernel-profile runtimes \
 	libffi pcre2 zlib glib wayland \
-	desktop-runtime desktop-check run clean
+	desktop-runtime desktop-check qemu-smoke run clean
 
 all: compat initramfs
 
@@ -70,6 +70,9 @@ check: compat
 	@test -f $(OS_ROOT)/boot/vmlinuz && echo "kernel: OK ($(OS_ROOT)/boot/vmlinuz)"
 	$(OS_ROOT)/scripts/check-kernel-profile.sh $(OS_ROOT)/boot/vmlinuz
 	@command -v qemu-system-x86_64 >/dev/null && echo "qemu: OK"
+
+qemu-smoke: initramfs
+	$(OS_ROOT)/scripts/test-qemu-smoke.sh
 
 kernel-profile:
 	$(OS_ROOT)/scripts/check-kernel-profile.sh $(OS_ROOT)/boot/vmlinuz
@@ -172,6 +175,13 @@ initramfs: rootfs-image
 	$(OS_ROOT)/scripts/mkinitramfs.sh $(INITRAMFS)
 
 update-bundle: kernel initramfs
+	@test -n "$(CORE7_UPDATE_SIGNING_KEY)" || { \
+		echo 'update-bundle: set CORE7_UPDATE_SIGNING_KEY to create a signed bundle' >&2; exit 1; \
+	}
+	@test -f "$(CORE7_UPDATE_SIGNING_KEY)" || { \
+		echo 'update-bundle: signing key not found: $(CORE7_UPDATE_SIGNING_KEY)' >&2; exit 1; \
+	}
+	@command -v openssl >/dev/null || { echo 'update-bundle: openssl is required' >&2; exit 1; }
 	rm -rf $(OS_ROOT)/build/update-bundle
 	install -d $(OS_ROOT)/build/update-bundle/lib/modules
 	install -m 0644 $(OS_ROOT)/boot/vmlinuz \
@@ -180,6 +190,12 @@ update-bundle: kernel initramfs
 		$(OS_ROOT)/build/update-bundle/initramfs.img.gz
 	cp -a $(OS_ROOT)/rootfs/lib/modules/$(LINUX_VERSION) \
 		$(OS_ROOT)/build/update-bundle/lib/modules/
+	(cd $(OS_ROOT)/build/update-bundle && \
+		find . -type f ! -name manifest ! -name manifest.sig -print | LC_ALL=C sort | \
+		while IFS= read -r file; do sha256sum "$$file"; done > manifest)
+	openssl dgst -sha256 -sign "$(CORE7_UPDATE_SIGNING_KEY)" \
+		-out $(OS_ROOT)/build/update-bundle/manifest.sig \
+		$(OS_ROOT)/build/update-bundle/manifest
 	tar -C $(OS_ROOT)/build/update-bundle -czf $(UPDATE_BUNDLE) .
 	@printf 'update-bundle: wrote %s\n' $(UPDATE_BUNDLE)
 
