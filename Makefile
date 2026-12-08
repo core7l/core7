@@ -73,7 +73,7 @@ check: compat
 	$(OS_ROOT)/scripts/check-kernel-profile.sh $(OS_ROOT)/boot/vmlinuz
 	@command -v qemu-system-x86_64 >/dev/null && echo "qemu: OK"
 
-qemu-smoke: initramfs
+qemu-smoke: disk-image
 	$(OS_ROOT)/scripts/test-qemu-smoke.sh
 
 kernel-profile:
